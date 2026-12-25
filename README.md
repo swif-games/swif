@@ -51,7 +51,7 @@ Help me set up my own swif. Read this first: https://raw.githubusercontent.com/s
 
 **Or read it yourself:** [the full guide](docs/getting-started.md) has every step, and [the short version](docs/hosting.md) is for people who know their way around a server. It comes down to one line on the server, `bash deploy/host.sh example.com`, and a Cloudflare Tunnel in front.
 
-You can also build [an app that opens your swif](desktop/README.md#one-for-your-own-swif), for Windows, Mac and Linux.
+You can also build [a standalone desktop app](desktop/README.md#one-for-your-own-swif), for Windows, Mac and Linux.
 
 ## Try it on your computer
 
