@@ -18,7 +18,7 @@ jobs:
         run: |
           failed=
           for f in test/*.mjs; do
-            case $(basename "$f" .mjs) in kit|backkit|plain|linux|box|make|models|sheet|look|tour|key) continue;; esac
+            case $(basename "$f" .mjs) in kit|backkit|plain|linux|box|make|sheet|look|tour|key) continue;; esac
             echo "== $f"; timeout 300 node "$f" || failed="$failed $f"
           done
           [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }
