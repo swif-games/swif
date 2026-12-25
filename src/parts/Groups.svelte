@@ -160,13 +160,13 @@
   .lift { position: fixed; z-index: 30; top: 0; left: 0; pointer-events: none; opacity: 0.88; scale: 1.08; box-shadow: 0 14px 30px -8px #000, 0 0 0 1px rgba(5, 8, 14, 0.5); animation: up 0.18s var(--ease); } .lift::after { display: none; }
   .lift.home { opacity: 1; scale: 1; box-shadow: none; transition: translate 0.24s var(--ease), scale 0.24s var(--ease), opacity 0.24s, box-shadow 0.24s; }
   @keyframes up { from { scale: 1; } }
-  /* Over the copy too, with a dark edge, so your own hand never hides where it goes. */
-  .drop { position: absolute; z-index: 31; top: -1.5px; left: 8px; width: 48px; height: 3px; border-radius: 3px; background: var(--cyan); box-shadow: 0 0 0 1.5px #08131f; pointer-events: none; }
+  /* Behind the copy, and wider than it, so it still shows on both sides of what's in your hand. */
+  .drop { position: absolute; z-index: 29; top: -1.5px; left: 3px; width: 58px; height: 3px; border-radius: 3px; background: var(--cyan); box-shadow: 0 0 0 1.5px #08131f; pointer-events: none; }
   .told { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   @media (max-width: 820px) {
     /* The groups run along the top, well clear of the logo, and slide sideways if there are a lot. */
     .groups { position: relative; grid-row: 1; grid-column: 2 / -1; justify-self: end; flex-direction: row; gap: 13px; width: auto; max-width: calc(100% + 4px); margin-right: -4px; padding: 6px 9px; overflow: auto hidden; background: none; }
     .tile { width: 30px; height: 30px; border-radius: 9px; } .tile::after { display: none; } .tile[aria-current] { box-shadow: 0 0 0 2px var(--rail), 0 0 0 4px var(--cream); } .tile .px { box-shadow: 0 0 0 2.5px var(--rail); }
-    .drop { top: 3px; left: -1.5px; width: 3px; height: 36px; box-shadow: 0 0 0 1.5px var(--rail); }
+    .drop { top: 0; left: -1.5px; width: 3px; height: 42px; box-shadow: 0 0 0 1.5px var(--rail); }
   }
 </style>
