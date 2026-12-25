@@ -174,7 +174,7 @@ class Store {
     for (const t of s.tells) t.when = when(t.at, now);
     for (const w of s.wants) w.when = when(w.at, now);
     this.me = s.me; this.email = s.email; this.site = s.site; this.box = s.box; this.hub = s.hub; this.ai = s.ai; this.agents = s.agents; this.installer = s.installer; this.app = s.app; this.came = s.came; this.mayStart = s.mayStart; this.host = s.host;
-    this.groups = s.groups; this.all = s.items; this.seen = s.seen; this.off = s.off; this.yes = s.yes; this.wanted = s.later; this.#news = [...s.news, ...this.#news.filter((o) => !s.news.some((n) => n.n === o.n && n.g === o.g))]; this.wants = s.wants; this.tells = s.tells; this.drafts = s.drafts;
+    this.#order = s.groups.map((g) => g.id); this.groups = this.#placed ? r.inOrder(s.groups, this.#placed) : s.groups; this.all = s.items; this.seen = s.seen; this.off = s.off; this.yes = s.yes; this.wanted = s.later; this.#news = [...s.news, ...this.#news.filter((o) => !s.news.some((n) => n.n === o.n && n.g === o.g))]; this.wants = s.wants; this.tells = s.tells; this.drafts = s.drafts;
     if (!this.groups.some((g) => g.id === this.group)) { this.group = this.groups[0]?.id ?? ""; if (this.view === "item") this.view = "home"; }
     if (this.running && this.running !== "draft" && !this.find(this.running)) { this.running = null; this.say("That isn't shared with you any more"); }
     if (this.sheet?.kind === "friend" && !this.crew.members.includes(this.sheet.who)) this.sheet = null;
@@ -202,6 +202,21 @@ class Store {
     } catch (e) { if (no && e instanceof No && (e.status === 400 || e.status === 409)) no(e.message, e.status); else this.no(e); return false; }
   }
   no(e: unknown) { if (!(e instanceof No)) console.error(e); this.say(e instanceof Error ? e.message : String(e)); if (e instanceof No && e.status === 401) void this.load().catch(() => {}); }
+
+  // ---- The order you keep your groups in
+  /** As the server has it, and as you just put it, until it has that too. */
+  #order: string[] = [];
+  #placed: string[] | null = null;
+  #placing: Promise<boolean> | null = null;
+  /** Shows at once, and goes back if it can't be kept. Moved again meanwhile, only the last one counts. */
+  arrange(ids: string[]) {
+    this.#placed = ids; this.groups = r.inOrder(this.groups, ids);
+    return (this.#placing ??= (async () => {
+      try { for (let sent: string[] | null = null; sent !== this.#placed; ) { sent = this.#placed!; await post("do", { op: "me.order", a: { groups: sent } }); this.#order = sent; await this.load().catch(() => {}); } return true; }
+      catch (e) { this.no(e); return false; }
+      finally { this.#placed = this.#placing = null; this.groups = r.inOrder(this.groups, this.#order); }
+    })());
+  }
 
   // ---- What's what
   crew = $derived(this.groups.find((g) => g.id === this.group) ?? this.groups[0] ?? none);

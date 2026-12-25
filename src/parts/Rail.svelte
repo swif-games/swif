@@ -5,8 +5,8 @@
   import { menu } from "../lib/menu";
   import { fit } from "../lib/fit";
   import Avatar from "./Avatar.svelte";
-  import Emblem from "./Emblem.svelte";
   import GroupArt from "./GroupArt.svelte";
+  import Groups from "./Groups.svelte";
   import Logo from "./Logo.svelte";
   import Icon from "./Icon.svelte";
   let open = $state(false);
@@ -14,16 +14,9 @@
   let name = $state<HTMLButtonElement>();
   const shut = () => { open = false; name?.focus(); };
   const show = (kind: "friends" | "invite" | "settings" | "group") => { open = false; store.sheet = { kind }; };
-  /** The group's picture heads the sidebar. In more than one group, each also gets a tile down the left, in the order you joined them. */
+  /** The group's picture heads the sidebar. In more than one group, each also gets a tile down the left. */
   const solo = $derived(store.groups.length < 2);
   const size = $derived(store.crew.members.length);
-  const things = (n: number) => (n === 1 ? "1 thing needs you" : `${n} things need you`);
-  /** With a lot of groups the strip scrolls, so keep the open one in sight. */
-  function seen(node: HTMLElement, here: boolean) {
-    const look = (h: boolean) => h && node.scrollIntoView({ block: "nearest", inline: "center" });
-    look(here);
-    return { update: look };
-  }
   /** Somebody who came for a friend's thing: opening it is the bright button until they've shared something. */
   const visiting = $derived(store.came && !store.items.some((i) => i.by === store.me));
   /** Whoever is in something comes first. */
@@ -35,16 +28,7 @@
 <svelte:window bind:innerWidth={wide} onkeydown={(e) => { if (e.key === "Escape" && open) shut(); }} />
 <nav aria-label="swif" class={[solo ? "solo" : "many", store.groupName.length > 22 && "long"]}>
   <div class="art" aria-hidden="true"><div class={["pic", store.crew.wide && "own"]}><GroupArt wide={store.crew.wide} sky={store.crew.sky ?? store.crew.emblem} /></div></div>
-  {#if !solo}
-    <div class="groups" role="group" aria-label="Your groups">
-      {#each store.groups as g (g.id)}
-        {@const n = store.needsIn(g.id)}
-        {@const here = g.id === store.group}
-        <button class="tile" use:seen={here} aria-current={here ? "true" : undefined} aria-label={n && !here ? `${g.name}, ${things(n)}` : g.name} title={n && !here ? `${g.name}: ${things(n)}` : g.name} onclick={() => (here ? store.go("home") : store.switchGroup(g.id))}><Emblem id={g.emblem} pic={g.icon} size={wide > 820 ? 40 : 30} />{#if n && !here}<i class="px {store.worstIn([g.id])}"></i>{/if}</button>
-      {/each}
-      {#if store.mayStart}<button class="tile line" aria-label="Start a group" title="Start a group" onclick={() => show("group")}><Icon name="plus" size={16} /></button>{/if}
-    </div>
-  {/if}
+  {#if !solo}<Groups />{/if}
   <button class="brand" aria-label="swif" onclick={() => store.go("home")}><Logo height={28} /></button>
   <div class="title">
     <button class="pickname" bind:this={name} aria-haspopup="menu" aria-expanded={open} title="Group menu" onclick={() => (open = !open)}>
@@ -92,14 +76,6 @@
   .brand:hover { opacity: 0.8; }
   /* More than one group: a strip of them down the far left, and the rest of the sidebar beside it. */
   .many { padding-left: 76px; padding-right: 12px; }
-  .groups { position: absolute; inset: 0 auto 0 0; display: flex; flex-direction: column; align-items: center; gap: 12px; width: 64px; padding: 16px 0; overflow: hidden auto; scrollbar-width: none; background: #08131f; }
-  .tile { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: var(--cream); transition: filter 0.2s; }
-  .tile::before { content: ""; position: absolute; inset: -5px; }
-  .tile::after { content: ""; position: absolute; left: -12px; width: 4px; height: 0; border-radius: 0 4px 4px 0; background: var(--cream); transition: height 0.25s var(--ease); }
-  .tile:not(.line):hover::after { height: 12px; } .tile[aria-current]::after, .tile[aria-current]:hover::after { height: 26px; }
-  .tile:hover { filter: brightness(1.15); }
-  .tile .px { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; box-shadow: 0 0 0 2.5px #08131f; }
-  .line { color: var(--text-2); box-shadow: 0 0 0 1px var(--line-strong) inset; } .line:hover { color: var(--cream); }
   /* The group's picture, behind the logo and the name. It runs on under the page's rounded corner. */
   .art { position: absolute; z-index: -1; top: 0; left: 0; width: 320px; height: 192px; overflow: hidden; mask-image: linear-gradient(90deg, #000 250px, transparent); }
   .pic { position: relative; isolation: isolate; width: 320px; height: 192px; } .pic.own { width: 282px; height: 188px; mask-image: linear-gradient(90deg, #000 244px, transparent); } .pic :global(svg) { width: 248px; height: 176px; overflow: visible; }
@@ -139,11 +115,8 @@
     nav { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px 14px 8px; align-items: center; }
     .brand { grid-row: 1; grid-column: 1; padding: 0 2px; } .brand :global(svg) { width: auto; height: 22px; }
     .solo .brand { grid-column: 1 / -1; }
-    /* The groups run along the top, well clear of the logo, and slide sideways if there are a lot. */
     .many { padding-inline: 14px; grid-template-columns: auto minmax(0, 1fr) auto; }
     .many .brand { margin-right: 14px; } .many .title { grid-column: 1 / 3; }
-    .groups { position: static; grid-row: 1; grid-column: 2 / -1; justify-self: end; flex-direction: row; gap: 13px; width: auto; max-width: 100%; padding: 6px 5px; overflow: auto hidden; background: none; }
-    .tile { width: 30px; height: 30px; border-radius: 9px; } .tile::after { display: none; } .tile[aria-current] { box-shadow: 0 0 0 2px var(--rail), 0 0 0 4px var(--cream); } .tile .px { box-shadow: 0 0 0 2.5px var(--rail); }
     .art { width: 100%; height: 132px; mask-image: none; } .art .pic { position: absolute; inset: 0; width: auto; height: auto; mask-image: none; } .pic :global(:is(svg, img)) { position: absolute; top: -8px; right: 0; width: 248px; height: 176px; mask-image: linear-gradient(90deg, transparent, #000 45%); }
     .many .art { display: none; }
     .title { min-height: 0; align-items: center; } .pickname { flex: 0 1 auto; padding: 2px; } .called { font-size: 40px; } .pals { display: grid; }

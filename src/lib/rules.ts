@@ -32,6 +32,8 @@ export const jobWord = (j: Job): string => {
   const [h, m] = j.at!.split(":").map(Number), at = `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`, d = j.days ?? [];
   return !d.length || d.length === 7 ? `Every day at ${at}` : d.length === 5 && !d.includes(0) && !d.includes(6) ? `Weekdays at ${at}` : `${d.map((x) => DAYS[x]).join(" and ")} at ${at}`;
 };
+/** Groups in the order somebody put them in. One they haven't placed yet comes last, where joining put it. */
+export const inOrder = <T extends { id: string }>(gs: T[], ids: string[] = []): T[] => { const at = new Map(ids.map((id, n) => [id, n])); return [...gs].sort((a, b) => (at.get(a.id) ?? 1e9) - (at.get(b.id) ?? 1e9)); };
 export const role = (g: Group, w: Who): Role => (w === g.owner ? "run" : (g.roles[w] ?? g.start));
 export const runs = (g: Group, w: Who) => g.members.includes(w) && role(g, w) === "run";
 export const mayShare = (g: Group, w: Who) => g.members.includes(w) && role(g, w) !== "none";

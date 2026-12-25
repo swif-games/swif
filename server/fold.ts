@@ -61,7 +61,7 @@ export function fold(a: Who, by: string, code: string): { user: Who; groups: { i
 /** Every place somebody's id is kept. Gives back the apps whose saves came along. */
 function move(a: Who, b: Who): string[] {
   const it = (x: Who) => (x === a ? b : x), set = (l?: Who[]) => l && [...new Set(l.map(it))];
-  const inside = new Set(w.groupsOf(b).map((g) => g.id)), groups = w.groupsOf(a).map((g) => g.id), split = twoHubs(a, b);
+  const inside = new Set(w.groupsOf(b).map((g) => g.id)), groups = w.groupsOf(a).map((g) => g.id), order = [...w.theirGroups(b), ...w.theirGroups(a)].map((g) => g.id), split = twoHubs(a, b);
 
   // What they save. Where both have something, the account's stays whole: half of each would be neither.
   const again: string[] = [], had = new Set<string>();
@@ -142,6 +142,8 @@ function move(a: Who, b: Who): string[] {
   u.seen = [...new Set([...from.seen, ...u.seen])].slice(-3000);
   u.later = { ...from.later, ...u.later };
   u.off = [...u.off, ...from.off.filter((x) => !said.has(x))]; u.yes = [...u.yes, ...from.yes.filter((x) => !said.has(x))];
+  // The account's groups stay as they were, and the ones it didn't have come after.
+  if (from.order || u.order) u.order = [...new Set(order)];
   for (const [g, n] of Object.entries(from.left)) u.left[g] = Math.max(u.left[g] ?? 0, n);
   w.saveUser(u);
 

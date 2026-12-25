@@ -31,7 +31,7 @@ export const filled = (app: string) => all<{ name: string }>("select name from h
 export const told = (g: string) => ear(all<{ user: string }>("select user from members where grp = ? and gone is null", g).map((m) => m.user));
 
 // ---- People
-export type User = { id: Who; name: string; look: number; /** Their own picture, instead of the drawn one. */ pic?: string; /** They turned AI features off. */ noai?: boolean; /** Joined from a link, so opening things comes first. */ came?: boolean; seen: string[]; off: string[]; yes: string[]; /** How far through each group's news they'd got. */ left: Record<string, number>; /** Whoever runs a group was given a link that signs them in. */ helped?: boolean; /** What they asked, on a phone, to be reminded of on a computer, and when. */ later?: Record<string, number> };
+export type User = { id: Who; name: string; look: number; /** Their own picture, instead of the drawn one. */ pic?: string; /** They turned AI features off. */ noai?: boolean; /** Joined from a link, so opening things comes first. */ came?: boolean; seen: string[]; off: string[]; yes: string[]; /** How far through each group's news they'd got. */ left: Record<string, number>; /** Whoever runs a group was given a link that signs them in. */ helped?: boolean; /** What they asked, on a phone, to be reminded of on a computer, and when. */ later?: Record<string, number>; /** The order they keep their groups in, once they've moved one. */ order?: string[] };
 export type Row = { id: string; email: string | null; pass: string | null; doc: string; seen: number };
 export const user = (id: Who): User | undefined => { const u = one<Row>("select * from users where id = ?", id); return u && { ...JSON.parse(u.doc), id }; };
 export const saveUser = ({ id, ...doc }: User) => run("update users set doc = ? where id = ?", JSON.stringify(doc), id);
@@ -110,6 +110,8 @@ export function group(id: string): Group {
 }
 const saveGroup = ({ id, members: _, invited: __, code, ...doc }: Group) => run("update groups set code = ?, doc = ? where id = ?", code, JSON.stringify(doc), id);
 export const groupsOf = (w: Who) => all<{ grp: string }>("select grp from members where user = ? and gone is null order by joined, rowid", w).map((m) => group(m.grp));
+/** The same, in the order they keep them in. That's for what they see: nothing here is decided by it. */
+export const theirGroups = (w: Who) => r.inOrder(groupsOf(w), user(w)?.order);
 const inGroup = (id: unknown, w: Who) => { const g = group(String(id)); return g.members.includes(w) ? g : nope("You're not in that group.", 403); };
 const running = (id: unknown, w: Who) => { const g = inGroup(id, w); return r.runs(g, w) ? g : nope("Only whoever runs the group can do that.", 403); };
 export const slug = (name: string, max = 14) => name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, max).replace(/-+$/, "") || "app";
@@ -144,7 +146,7 @@ export function startGroup(me: Who, name: unknown, emblem: unknown, who: unknown
 }
 function join(g: string, w: Who) {
   run("insert into members values (?, ?, ?, null) on conflict (grp, user) do update set joined = excluded.joined, gone = null", g, w, Date.now());
-  const u = user(w)!; u.left[g] ??= last(g); saveUser(u);
+  const u = user(w)!; u.left[g] ??= last(g); /* Back in one they left, it's new again, so it goes last. */ u.order = u.order?.filter((x) => x !== g); saveUser(u);
 }
 const last = (g: string) => one<{ n: number }>("select coalesce(max(n), 0) n from log where grp = ?", g)!.n;
 export type Invite = { by: Who; line: string; thing?: string };
@@ -587,6 +589,8 @@ export const does: Record<string, Does> = {
   "me.edit": (me, a) => { const u = user(me)!; if (a.name !== undefined) { u.name = clean(a.name, 24) || nope("Add your name first."); for (const g of groupsOf(me)) if (g.members.some((x) => x !== me && user(x)?.name.toLowerCase() === u.name.toLowerCase())) nope(`There's already a ${u.name} in ${g.name}.`, 409); } if (a.look !== undefined) u.look = Math.max(0, Math.floor(Number(a.look)) || 0) % 1000; if (a.pic !== undefined) u.pic = a.pic === null ? undefined : /^\/pic\/[0-9a-f]{64}$/.test(String(a.pic)) ? String(a.pic) : nope("That picture didn't come through. Try again."); saveUser(u); for (const g of groupsOf(me)) told(g.id); },
   "me.seen": (me, a) => { const u = user(me)!; flag(u, "seen", String(a.app).slice(0, 40), true); saveUser(u); },
   "me.later": (me, a) => { const id = String(a.app).slice(0, 40), u = user(me)!, l = Object.entries(u.later ?? {}).filter(([x]) => x !== id); if (a.on) { canSee(id, me); l.push([id, Date.now()]); } u.later = Object.fromEntries(l.slice(-20)); saveUser(u); ear([me]); },
+  /** Only their own groups count, each once. One that isn't said, because this window hadn't heard of it yet, stays and goes last. */
+  "me.order": (me, a) => { const l = Array.isArray(a.groups) ? a.groups : nope("That didn't come through. Try again."), all = theirGroups(me), ids = new Set(all.map((g) => g.id)), u = user(me)!; u.order = r.inOrder(all, [...new Set<string>(l)].filter((x) => ids.has(x))).map((g) => g.id); saveUser(u); ear([me]); },
   "me.caught": (me, a) => { const g = inGroup(a.group, me), u = user(me)!; u.left[g.id] = Math.max(u.left[g.id] ?? 0, Math.min(last(g.id), Number(a.n) || 0)); saveUser(u); },
   /** Signs the Windows app in as you: once, within five minutes. It still asks whether it's you. */
   "me.app": (me) => ({ code: pass({ signin: me }, 3e5, token(32)) }),

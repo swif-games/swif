@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { apps, box, data, site } from "./config.ts";
 import { aiOf } from "./ai.ts";
 import { login, on as hubOn } from "./hub.ts";
-import { askedIn, filled, friendsMay, groupsOf, host, invitedTo, itemsIn, lookOf, mayStart, readLink, usedBy, user, waitingDrafts, type Invite, type Row, type TellRow } from "./world.ts";
+import { askedIn, filled, friendsMay, host, invitedTo, itemsIn, lookOf, mayStart, readLink, theirGroups, usedBy, user, waitingDrafts, type Invite, type Row, type TellRow } from "./world.ts";
 
 /** Which computers this swif has an app to hand out for. release.mjs in desktop/ gives them these names. */
 export const installer = () => Object.entries({ Windows: "swif-setup.exe", Mac: "swif.dmg", Linux: "swif.AppImage" }).filter(([, f]) => existsSync(resolve(data, "desktop", f))).map(([os]) => os);
@@ -38,7 +38,7 @@ function forMe(i: Item, g: Group, me: Who): Item {
   return { ...i, git, kin: mine ? i.kin : undefined, set: undefined, okay: undefined, out: mine ? i.out?.filter((p) => !p.startsWith("=")) : undefined, back: i.back && { ...i.back, set: undefined }, filled: mine && i.back ? filled(i.id) : undefined, versions, now: r.ver(i) === versions[0].v ? undefined : r.ver(i), broke: mine ? i.broke : undefined, old: mine ? i.old : undefined, word: mine ? i.word : undefined, notes: i.notes.slice(0, 100) };
 }
 export function state(me: Who) {
-  const u = user(me)!, row = one<Row>("select * from users where id = ?", me)!, groups = groupsOf(me), items: Record<string, Item[]> = {}, whole: Record<string, Item[]> = {}, hidden: Record<string, Record<Who, number>> = {};
+  const u = user(me)!, row = one<Row>("select * from users where id = ?", me)!, groups = theirGroups(me), items: Record<string, Item[]> = {}, whole: Record<string, Item[]> = {}, hidden: Record<string, Record<Who, number>> = {};
   const folk = new Set<Who>([me]);
   for (const g of groups) {
     whole[g.id] = itemsIn(g.id);

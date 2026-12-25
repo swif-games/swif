@@ -37,6 +37,7 @@ node test/also.mjs      # one game in several groups: one update reaches them al
 node test/one.mjs       # sharing what's in another group already, and making separate copies one
 node test/oneback.mjs   # the same, for apps with a server part
 node test/wall.mjs      # the library from nothing to eight things, at six window sizes
+node test/order.mjs     # dragging your groups into another order, with a mouse, a finger and the keyboard
 node test/paste.mjs     # an invite link pasted into swif for Windows
 node test/app.mjs       # an invite that opens in swif for Windows, and the app offered to somebody who joins without it
 node test/fits.mjs      # what needs a computer or was made for phones, and the code that opens it on a phone
