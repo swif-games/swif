@@ -1,0 +1,35 @@
+// The second round of things people tripped over: tries that changed the real thing, requests that never ended, and cards that jumped.
+import { begin, ok, sleep } from "./kit.mjs";
+const s = await begin(8800), act = (x, op, a) => x.ask("do", { op, a });
+const up = (x, group, files, more = {}) => x.p.evaluate(async (group, files, more) => { const r = await fetch("/api/upload", { method: "POST", body: new Blob([JSON.stringify({ group, files: files.map(([p, t]) => [p, new Blob([t]).size]), ...more }) + "\n", ...files.map(([, t]) => t)]) }); return r.json(); }, group, files, more);
+const page = (v) => [["index.html", `<title>Tally ${v}</title><h1 id="n">?</h1><button onclick="localStorage.n = Number(localStorage.n || 0) + 1; show()">Add</button><script>const show = () => (document.querySelector("#n").textContent = "${v}: " + (localStorage.n || 0)); show(); addEventListener("storage", show);</script>`]];
+try {
+  const pri = await s.person("Priya"), tom = await s.person("Tom"), lee = await s.person("Lee");
+  await pri.go("/"); await pri.ask("begin", { name: "Priya", email: "p@example.com", pass: "a good long password", group: "Supper Club", emblem: "hut" }); await pri.go("/");
+  const g = (await pri.ask("me")).groups[0].id, { links } = await act(pri, "group.invite", { group: g, who: ["Tom", "Lee"] });
+  for (const [x, l] of [[tom, links[0]], [lee, links[1]]]) { await x.go(`/j/${l.code}`); await x.newHere(); await x.sees("Supper Club"); }
+  // A game with a little server beside it still goes in while swif can't run that part, and says so
+  { const x = await up(pri, g, [["index.html", "<title>Pong</title><h1>Pong</h1>"], ["server.js", "require('http').createServer(() => {}).listen(3000)"]]); ok("a game with a little server beside it goes in, with a warning", !x.stop && x.checks.some((c) => c.state === "warn" && /can't run its server part, server\.js, yet/.test(c.result)), JSON.stringify(x.checks ?? x)); const y = await up(pri, g, [["server.js", "require('http').createServer(() => {}).listen(3000)"]]); ok("only a server part doesn't", y.stop && /set up on a server/.test(y.tip), JSON.stringify([y.what, y.tip])); }
+  // Trying what isn't out changes nothing
+  const d = await up(pri, g, page("one")), id = (await act(pri, "draft.send", { id: d.id, group: g, name: "Tally", together: true })).app;
+  await tom.go("/"); await tom.press(/^Open Tally/); const tf = await tom.app(), says = (f) => f.evaluate(() => document.querySelector("#n").textContent); await tf.evaluate(() => document.querySelector("button").click()); await sleep(500); ok("Tom's is one", (await says(tf)) === "one: 1", await says(tf));
+  const { DatabaseSync } = await import("node:sqlite"), { join } = await import("node:path"), db = new DatabaseSync(join(s.data, "swif.db")), row = JSON.parse(db.prepare("select doc from apps where id = ?").get(id).doc); row.versions.unshift({ ...row.versions[0], v: "1.1", hold: "You asked to see every update first" }); row.now = "1.0"; db.prepare("update apps set doc = ? where id = ?").run(JSON.stringify(row), id); db.close();
+  await pri.go("/"); await pri.press(/1\.1 is waiting/); await pri.press(/^Try it/); const pf = await pri.app(); await pf.evaluate(() => document.querySelector("button").click()); await sleep(700); ok("the try works for whoever's trying", (await says(pf)) === "one: 2", await says(pf)); ok("and Tom's stays as it was", (await says(tf)) === "one: 1", await says(tf));
+  await tf.evaluate(() => document.querySelector("button").click()); await sleep(500); await tom.press(/^Close Tally/); await tom.press(/^Open Tally/); ok("Tom's own changes are still kept", (await says(await tom.app())) === "one: 2"); await tom.press(/^Close Tally/);
+  // Asking for something, and somebody taking it
+  await act(lee, "want.add", { group: g, text: "A pizza tracker" }); await tom.go("/"); await tom.press("I'll make it"); await tom.press(/^Copy it, and say/); await sleep(400);
+  ok("whoever asked sees who's on it", await lee.sees("Tom is making it")); ok("so does whoever's on it", await tom.sees("You're making it"));
+  const w = (await tom.ask("me")).wants[0].id; ok("nobody can take it from under them", (await act(pri, "want.take", { id: w })).status === 400); await tom.press("I can't after all"); await sleep(300); ok("they can back out", !(await lee.sees("Tom is making it", 300)) && await pri.ask("me").then((m) => m.wants.length === 1));
+  await act(tom, "want.take", { id: w }); await sleep(300); await tom.press("It's made"); await sleep(300); ok("and it ends when it's made", !(await lee.ask("me")).wants.length);
+  await act(pri, "group.role", { group: g, who: (await tom.ask("me")).me, role: "none" }); await act(lee, "want.add", { group: g, text: "A bin rota" }); await tom.go("/"); ok("somebody who only opens things isn't asked to make it", await tom.sees("A bin rota") && !(await tom.sees("I'll make it", 300))); ok("or let", (await act(tom, "want.take", { id: (await tom.ask("me")).wants[0].id })).status === 403); await act(pri, "group.role", { group: g, who: (await tom.ask("me")).me, role: "share" });
+  // Questions that don't resize the card
+  for (const n of ["One", "Two", "Three", "Four"]) { const x = await up(tom, g, page(n)); await act(tom, "draft.send", { id: x.id, group: g, name: `${n} of Tom's with a long name here` }); }
+  await pri.go("/"); await pri.press(/^Supper Club/); await sleep(300); await act(pri, "app.heard", { app: id }).catch(() => {}); await pri.p.evaluate(() => [...document.querySelectorAll("button")].find((b) => /^Tom/.test(b.innerText.trim()))?.click()); await sleep(600);
+  const tall = () => pri.p.evaluate(() => document.querySelector(".card")?.offsetHeight); const was = await tall(); await pri.press("More for Tom"); await pri.press(/^Remove from/); await sleep(400); ok("the card stays the size it was", !!was && Math.abs((await tall()) - was) <= 1, `${was} ${await tall()}`); await pri.shot("u1-remove");
+  // Long names, and plenty of news
+  await pri.p.keyboard.press("Escape"); await pri.go("/"); await sleep(400); await pri.shot("u2-library"); ok("nothing hangs off a card", await pri.p.evaluate(() => [...document.querySelectorAll(".shelf li")].every((l) => l.scrollWidth <= l.clientWidth + 1))); ok("news stays short", await pri.p.evaluate(() => document.querySelectorAll("button.news").length <= 3));
+  const long = await up(pri, g, page("L")), lid = (await act(pri, "draft.send", { id: long.id, group: g, name: "Wednesday Walkers Mileage And Snack Log" })).app, inv = (await act(pri, "group.invite", { group: g, who: ["Kim"], thing: lid })).links[0], kim = await s.person("Kim"); await kim.go(`/j/${inv.code}`); await kim.shot("u3-invite"); await kim.press("I'm new here"); ok("a long name isn't cut off on the button", await kim.sees("Join and open it"));
+  await kim.go("/j/abcdefghijkl"); await kim.shot("u4-dead"); ok("a dead link says what to do", await kim.sees("ask for a new one"));
+  for (const x of [pri, tom, lee, kim]) x.errors.length = 0;
+} catch (e) { ok(`it got to the end: ${e.message}`, false, e.stack.split("\n").slice(0, 4).join("\n")); }
+await s.end();

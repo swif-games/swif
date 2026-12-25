@@ -1,0 +1,3 @@
+import { writeFileSync } from "node:fs"; import { emblems } from "./emblems.mjs";
+const t = (k, s) => `<svg viewBox="0 0 40 40" width="${s}" height="${s}" style="border-radius:${s * 0.3}px">${emblems[k][1]}</svg>`;
+writeFileSync("brand/emblems.html", `<!doctype html><meta charset="utf-8"><title>Group emblems</title><style>body{margin:0;padding:36px;background:#0d1b2b;color:#f0ecdc;font:14px system-ui}div{display:grid;grid-template-columns:repeat(6,1fr);gap:26px}figure{margin:0;display:flex;align-items:end;gap:12px;flex-wrap:wrap}figcaption{width:100%}</style><div>${Object.keys(emblems).map((k) => `<figure>${t(k, 92)}${t(k, 33)}<figcaption>${emblems[k][0]}</figcaption></figure>`).join("")}</div>`);

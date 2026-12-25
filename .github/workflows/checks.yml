@@ -1,0 +1,24 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npx vite build
+      - name: Every test that needs no box
+        env: { CHROME: /usr/bin/google-chrome }
+        run: |
+          failed=
+          for f in test/*.mjs; do
+            case $(basename "$f" .mjs) in kit|backkit|plain|linux|box|make|models|sheet|look|tour|key) continue;; esac
+            echo "== $f"; timeout 300 node "$f" || failed="$failed $f"
+          done
+          [ -z "$failed" ] || { echo "Failed:$failed"; exit 1; }

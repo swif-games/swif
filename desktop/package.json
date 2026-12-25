@@ -1,0 +1,15 @@
+{
+  "name": "swif-desktop",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "version": "0.1.2",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "release": "node release.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

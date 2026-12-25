@@ -1,0 +1,14 @@
+[Unit]
+Description=Runs the server parts of apps on swif
+After=docker.service
+Requires=docker.service
+RequiresMountsFor=/srv/swif
+[Service]
+EnvironmentFile=/etc/swif/box.env
+Environment=NODE_NO_WARNINGS=1
+ExecStart=/opt/node/bin/node /opt/swif/box/box.ts
+Restart=always
+RestartSec=2
+[Install]
+# An update can stop Docker, which stops this too, and then start only Docker again. This way it brings the box back with it.
+WantedBy=multi-user.target docker.service

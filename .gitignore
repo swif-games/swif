@@ -1,0 +1,26 @@
+node_modules
+dist
+
+# Made by the checks
+test/shots
+
+# The real swif: everything people put in it
+/data
+/box-data
+/backups
+.swif/
+*.db
+*.db-shm
+*.db-wal
+/tmp
+.claude/
+/to-server
+
+# Never anybody's keys
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+*.password

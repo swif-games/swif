@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="71 -79.5 160 220" width="16" height="22">
+  <!-- The w from icon.svg for a Mac's menu bar. It's drawn 22 points high there, so the empty part makes the w 14, like the icons next to it. src-tauri/icons/menubar.png is this at twice the size. -->
+  <path d="M99 0V58C99 78 109 89 125 89C141 89 151 78 151 58V0M151 58C151 78 161 89 177 89C193 89 203 78 203 58V0" fill="none" stroke="#000" stroke-width="23"/>
+  <circle cx="125" cy="-23" r="16.5"/>
+  <circle cx="177" cy="-23" r="16.5"/>
+</svg>

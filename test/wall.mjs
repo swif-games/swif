@@ -1,0 +1,44 @@
+// The library's wall, from nothing to eight things, at a few window sizes: every picture inside its own pixels, every word inside its card, and nothing to scroll until there are six. SHOTS=<folder> ART=<folder of ts-cover.png, ts-banner.png, ts-mark.png, kite-cover.png, kite-banner.png> node test/wall.mjs
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { begin, ok, sleep } from "./kit.mjs";
+const s = await begin(8895), m = await s.person("Maya"); await m.go("/"); await m.ask("begin", { name: "Maya", email: "maya@example.com", pass: "a good long password", group: "Moth Hour", emblem: "moon" });
+const g = (await m.ask("me")).groups[0].id, act = (x, op, a) => x.ask("do", { op, a });
+/** A picture of one size, or a wordmark. */
+const drawn = (w, h, a, b, mark) => m.p.evaluate((w, h, a, b, mark) => { const c = document.createElement("canvas"), x = c.getContext("2d"); c.width = w; c.height = h; if (mark) { x.fillStyle = "#fff"; x.font = `900 ${h * 0.9}px Arial`; x.fillText(mark, 0, h * 0.85, w); } else { const l = x.createLinearGradient(0, 0, w, h); l.addColorStop(0, a); l.addColorStop(1, b); x.fillStyle = l; x.fillRect(0, 0, w, h); x.fillStyle = "#fff8"; for (let k = 0; k < 9; k++) x.fillRect((k * 131) % w, (k * 89) % h, w / 9, w / 9); } return c.toDataURL("image/png").split(",")[1]; }, w, h, a, b, mark);
+const send = async (as, file, ...a) => { const b = process.env.ART && file ? readFileSync(join(process.env.ART, file)).toString("base64") : await drawn(...a); return m.p.evaluate(async (b, as) => (await (await fetch(`/api/pic?as=${as}`, { method: "POST", body: Uint8Array.from(atob(b), (c) => c.charCodeAt(0)) })).json()).pic, b, as); };
+async function share(x, name, note, pics = {}, kind = "Game") { const html = `<title>${name}</title><h1>${name}</h1>`, d = await x.p.evaluate(async (html, group) => (await fetch("/api/upload", { method: "POST", body: new Blob([JSON.stringify({ group, files: [["index.html", new Blob([html]).size]] }) + "\n", html]) })).json(), html, g); return (await act(x, "draft.send", { id: d.id, group: g, name, kind, note, ...pics })).app; }
+const sizes = [[1440, 900], [1319, 867], [1280, 720], [1920, 1080], [1000, 800], [390, 844]];
+/** Everything that could be wrong with a card. */
+const wrong = (p) => p.evaluate(() => { const l = [], page = document.querySelector(".content");
+  for (const li of document.querySelectorAll(".shelf li")) { const n = li.querySelector(".name").ariaLabel, c = li.querySelector(".cover").getBoundingClientRect(), i = li.querySelector(".pic");
+    if (i.src.includes("/pic/")) { const k = Math.max(i.offsetWidth / i.naturalWidth, i.offsetHeight / i.naturalHeight); if (!i.naturalWidth || k > 1.004) l.push(`${n} is drawn ${k.toFixed(2)} times its size`); }
+    for (const e of li.querySelectorAll(".in > *, .nm > b, .nm img, .in .btn, .who span")) { const r = e.getBoundingClientRect(); if (!r.width) continue; if (r.top < c.top + 4 || r.bottom > c.bottom + 1 || r.right > c.right + 1 || r.left < c.left) l.push(`${n}: ${e.className || e.tagName} sticks out`); }
+    if ([...li.querySelectorAll(".typed")].some((b) => b.scrollWidth > b.clientWidth + 1)) l.push(`${n}'s name is too wide`); }
+  if (page.scrollWidth > page.clientWidth) l.push("it scrolls sideways"); return { l, more: page.scrollHeight - page.clientHeight }; });
+/** Every size at once, each in a window of its own, signed in as Maya. */
+const windows = new Map(); for (const [width, height] of sizes) { const x = await s.person("Maya"); await x.ctx.setCookie(...(await m.ctx.cookies())); await x.p.setViewport({ width, height }); windows.set(width, x); }
+async function look(at, n, want = sizes) { await Promise.all(want.map(async ([width]) => { const x = windows.get(width); await x.go("/"); await x.p.waitForSelector(n ? ".wall li" : ".blank"); await sleep(900); if (process.env.SHOTS) await x.shot(`wall-${at}-${width}`); const { l, more } = await wrong(x.p); ok(`${at} at ${width}`, !l.length && (n > 5 || width < 1200 || more <= 0) && (await x.p.$$(".shelf li")).length === (n > 5 ? n + 5 : n), `${l.join(" | ")} scrolls ${more}`); })); await m.go("/"); await sleep(300); }
+try {
+  await look("0", 0, [sizes[0], sizes[2], sizes[5]]); ok("by yourself, friends come first", await m.sees("it's just you so far"));
+  const cover = await send("cover", "ts-cover.png", 480, 640, "#27452b", "#9cc4e8"), wide = await send("banner", "ts-banner.png", 1200, 320, "#27452b", "#9cc4e8"), mark = await send("wordmark", "", 520, 200, "", "", "TRACK"), kite = await send("cover", "kite-cover.png", 480, 640, "#0b0613", "#5a2a86"), navaWide = await send("banner", "kite-banner.png", 1200, 320, "#0b0613", "#5a2a86"), square = await send("cover", "", 480, 480, "#b34a2a", "#f3d08a");
+  const ts = await share(m, "Lamplight: Photo Finish", "Get the shot as they cross the line", { pic: cover, wide, mark }); await look("1-alone", 1, [sizes[0]]); ok("it asks you to bring somebody", !!(await m.p.$(".bring")) && !(await m.p.$(".wishes")));
+  const { code } = (await act(m, "group.invite", { group: g, who: ["Theo"] })).links[0], y = await s.person("Theo"); await y.go(`/j/${code}`); await y.ask("join", { code, name: "Theo" });
+  await look("1", 1); const kiteId = await share(m, "Kite", "Dig, blast and drift through the dark", { pic: kite }); await look("2", 2);
+  const tea = await share(y, "Tea Timer", "Three minutes, then it nags you", {}, "App"); await look("3", 3);
+  // With both cuts of a cover, a wide card has the landscape one and a tall card has the tall one.
+  const flat = await send("landscape", "", 1200, 900, "#0b0613", "#5a2a86"), cut = (w) => windows.get(w).p.evaluate(() => { const l = document.querySelector('.name[aria-label="Kite"]').closest("li"); return [l.clientWidth / l.clientHeight, new URL(l.querySelector(".pic").src).pathname, l.querySelector(".pic").offsetWidth / l.clientWidth]; });
+  await act(m, "app.edit", { app: kiteId, land: flat }); await look("3-both", 3); { const [a, b] = [await cut(1440), await cut(390)]; ok("a wide card has the landscape cut", a[0] > 1.1 && a[1] === flat && a[2] > 0.9, String(a)); ok("a tall one has the tall cut", b[0] < 1.1 && b[1] === kite, String(b)); }
+  await share(y, "Experience Harbor Town MiniGolf", "Six tracks, one very small town", { pic: square, wide: navaWide }); await look("4", 4);
+  await share(y, "Paper Planes", "One throw a day. Furthest wins.", { wide: navaWide }); await look("5", 5);
+  const names = () => m.p.$$eval(".wall .name", (b) => b.map((x) => x.ariaLabel)); ok("newest first", (await names()).join() === "Paper Planes,Experience Harbor Town MiniGolf,Tea Timer,Kite,Lamplight: Photo Finish", (await names()).join());
+  const before = await m.p.$eval(".wall", (e) => [e.offsetWidth, e.offsetHeight].join()); await share(m, "Dice Jail", "Put your worst dice in jail"); await share(m, "Week Off", "Find the weekend everybody can do", {}, "App"); await share(m, "Snack Court", "Put a snack on trial"); await look("8", 8); await m.go("/"); await sleep(300); ok("the wall stays put", (await m.p.$eval(".wall", (e) => [e.offsetWidth, e.offsetHeight].join())) === before);
+  ok("All has everything, the newest too", (await m.p.$$(".others li")).length === 8); await m.press(/^Games/, ".tabs"); await sleep(300); ok("and Games every game", (await m.p.$$(".others li")).length === 6); await m.press(/^All/, ".tabs"); await sleep(300);
+  // Looking for something finds what's on the wall too.
+  await m.fill("#find", "tea"); await sleep(1500); ok("a search looks through all of it", (await m.p.$$eval(".others .name", (b) => b.map((x) => x.ariaLabel).join())) === "Tea Timer"); ok("and brings it up to you", await m.p.evaluate(() => document.querySelector(".others li").getBoundingClientRect().top < 200)); await m.shot("wall-9-find");
+  await m.fill("#find", "zebra"); ok("nothing found says so", await m.sees("Nothing like that here")); await m.press("Show everything"); await sleep(400); ok("and back", (await m.p.$$(".others li")).length === 8);
+  await m.p.select('select[aria-label="Sort by"]', "name"); await sleep(400); ok("sorted by name it's all of it", (await m.p.$$(".others li")).length === 8);
+  await m.go("/"); await m.p.click('.shelf .name[aria-label="Tea Timer"]'); ok("anywhere on a card opens its page", (await m.sees("Three minutes, then it nags you")) && m.p.url().endsWith(tea)); await m.go("/"); await m.p.click(".wall li .btn"); await sleep(600); ok("and its button opens it", !!(await m.app()));
+  await m.go("/"); await act(y, "want.add", { group: g, text: "A bin rota" }); await sleep(400); ok("a wish shows under the line", await m.sees("A bin rota")); ok("kept apart from what's shared", !!ts);
+} catch (e) { await m.shot("wall-stuck"); ok(`it got to the end: ${e.message}`, false, e.stack.split("\n").slice(0, 4).join("\n")); }
+await s.end();

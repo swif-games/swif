@@ -1,0 +1,15 @@
+{
+  "productName": "swif Test",
+  "mainBinaryName": "SWIF Test",
+  "identifier": "games.swif.desktop.test",
+  "plugins": {
+    "deep-link": {
+      "desktop": { "schemes": ["swif-test"] }
+    },
+    "updater": {
+      "endpoints": ["http://127.0.0.1:4787/desktop/latest.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIyQ0E3Q0MxMzBFQ0Y3OTgKUldTWTkrd3d3WHpLSW12QlZoN2RIYlVqazlUU3krbEpEcU01YjZ1cERkN2RkREMxdkwrWkdNeWwK",
+      "dangerousInsecureTransportProtocol": true
+    }
+  }
+}

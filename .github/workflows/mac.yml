@@ -1,0 +1,49 @@
+# Builds the Mac app for your own swif on one of GitHub's Macs, for people who don't have one. How to use it: desktop/README.md.
+name: Mac app
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: Your swif's address, like https://example.com
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Before your key is here, and without running anything that comes with them.
+      - name: Get the tools
+        working-directory: desktop
+        run: npm ci --ignore-scripts
+      - name: Put your key in place
+        env:
+          SITE: ${{ inputs.site }}
+          KEY: ${{ secrets.SWIF_APP_KEY }}
+          PUB: ${{ secrets.SWIF_APP_KEY_PUB }}
+          PASSWORD: ${{ secrets.SWIF_APP_PASSWORD }}
+        run: |
+          # Without them it would make new ones, which are gone when this Mac is. Then nobody's app could update.
+          if [ -z "$KEY" ] || [ -z "$PUB" ] || [ -z "$PASSWORD" ]; then echo "::error::Add your key to this repository's secrets first. See desktop/README.md."; exit 1; fi
+          host=$(node -p 'new URL(/^https?:/.test(process.env.SITE) ? process.env.SITE : `https://${process.env.SITE}`).hostname')
+          umask 077; mkdir -p ~/.swif/keys
+          printf %s "$KEY" > ~/.swif/keys/"$host".key
+          printf %s "$PUB" > ~/.swif/keys/"$host".key.pub
+          printf %s "$PASSWORD" > ~/.swif/keys/"$host".password
+      - name: Build
+        working-directory: desktop
+        env:
+          SITE: ${{ inputs.site }}
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          node release.mjs --site "$SITE" --out "$RUNNER_TEMP/mac"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mac
+          path: ${{ runner.temp }}/mac
+          if-no-files-found: error

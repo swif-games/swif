@@ -1,0 +1,14 @@
+/* The same look as src/app.css, kept here so it works with no connection. */
+@font-face { font-family: "Geist"; font-weight: 100 900; src: url("geist-latin-wght-normal.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Serif"; src: url("instrument-serif-latin-400-normal.woff2") format("woff2"); }
+:root { color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { display: grid; place-items: center; background: #05080e; color: #f0ecdc; font: 16px/1.5 "Geist", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; cursor: default; }
+main { display: flex; flex-direction: column; align-items: center; padding: 0 24px; text-align: center; }
+svg { display: block; color: #f6f1d9; }
+h1 { margin-top: 40px; font: 400 48px/1 "Instrument Serif", "Times New Roman", serif; letter-spacing: -0.015em; }
+p { margin-top: 14px; color: rgba(240, 236, 220, 0.68); }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-width: 128px; height: 40px; margin-top: 32px; padding: 0 20px; border-radius: 999px; font-size: 14px; font-weight: 560; text-decoration: none; color: #06223f; background: #f6f1d9; }
+.btn:hover { background: #fffbe6; }
+:focus-visible { outline: 2px solid #8fdcf0; outline-offset: 3px; }
