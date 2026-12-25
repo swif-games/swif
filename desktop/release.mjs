@@ -69,6 +69,7 @@ const mine = !own ? ours : { productName: `swif ${host}`, version, identifier: `
 if (!own) {
   edit(join(tauri, "tauri.conf.json"), /^( {2}"version": )"[^"]*"/m, `$1"${version}"`);
   edit(join(tauri, "Cargo.toml"), /^version = "[^"]*"/m, `version = "${version}"`);
+  edit(join(tauri, "Cargo.lock"), /^(name = "swif"\r?\nversion = )"[^"]*"/m, `$1"${version}"`); // licenses.mjs reads it as it is
   edit(join(here, "package.json"), /^( {2}"version": )"[^"]*"/m, `$1"${version}"`);
 }
 
