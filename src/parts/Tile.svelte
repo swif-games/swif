@@ -62,8 +62,10 @@
   const size = $derived(one && form !== "on" ? (h < 560 ? 84 : 104) : top || (h > 460 && roomy) ? (h < 560 ? 58 : 66) : roomy ? 42 : w < 190 ? 24 : 30);
   const wide = $derived(one && form !== "on" ? 400 : top || (h > 460 && roomy) ? 300 : r > 1.35 ? 230 : roomy ? 270 : 999);
   const live = $derived(store.liveOf(i)), line = $derived(i.line ? lineOf(i) : "");
-  /** With room for a line, what's new in it, or what it is. */
-  const says = $derived(top || (roomy && (r > 1.35 || h > 460)) ? (i.versions.length > 1 && live.notes && live.notes !== "First version." ? live.notes : line) : "");
+  /** With room for a line, what it is. What's new in it is on its own page. */
+  const says = $derived(top || (roomy && (r > 1.35 || h > 460)) ? line : "");
+  /** Right after an update, that it was one. */
+  const ago = $derived(live.when === "Just now" && live.v !== i.versions.at(-1)?.v ? "just updated" : live.when.toLowerCase());
   /** Made for something other than what you're holding. With room for one, that goes first, unless the other needs you. */
   const off = $derived(wrong(i)), both = $derived(w > 330), needs = $derived(["Your turn", "Waiting for approval"].includes(tag));
   const here = $derived(store.inNow(i)), inIt = $derived(`${here.length > 2 ? `${here.length} friends are` : `${here.map((x) => people[x].name).join(" and ")} ${here.length > 1 ? "are" : "is"}`} in it now`);
@@ -80,7 +82,7 @@
     <div class="in" style="{words};--l:{top ? 18 : 15}px">
       <div class="nm" style="max-width:{wide}px;--tall:{one ? 190 : top ? 130 : 84}px">{#if i.mark}<b><Called name={i.name} mark={i.mark} /></b>{:else}<b class="typed" use:fit={{ max: size, min: Math.min(size, top ? 34 : 21), lines: 2, lh: 0.98, text: `${i.name}${size}` }}>{i.name}</b>{/if}</div>
       {#if says}<p class="line">{says}</p>{/if}
-      <p class="who"><Avatar who={i.by} size={22} /><span title={people[i.by].name}><b>{store.nick(i.by)}</b>, {#if store.needsUpdate(i)}<i>update waiting</i>{:else}{live.when.toLowerCase()}{/if}</span></p>
+      <p class="who"><Avatar who={i.by} size={22} /><span title={people[i.by].name}><b>{store.nick(i.by)}</b>, {#if store.needsUpdate(i)}<i>update waiting</i>{:else}{ago}{/if}</span></p>
       {#if top || form === "beside"}<div class={top ? "act" : "act quick"}><Action item={i} size="lg" /></div>{/if}
     </div>
   </div>

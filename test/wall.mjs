@@ -39,6 +39,9 @@ try {
   await m.fill("#find", "zebra"); ok("nothing found says so", await m.sees("Nothing like that here")); await m.press("Show everything"); await sleep(400); ok("and back", (await m.p.$$(".others li")).length === 8);
   await m.p.select('select[aria-label="Sort by"]', "name"); await sleep(400); ok("sorted by name it's all of it", (await m.p.$$(".others li")).length === 8);
   await m.go("/"); await m.p.click('.shelf .name[aria-label="Tea Timer"]'); ok("anywhere on a card opens its page", (await m.sees("Three minutes, then it nags you")) && m.p.url().endsWith(tea)); await m.go("/"); await m.p.click(".wall li .btn"); await sleep(600); ok("and its button opens it", !!(await m.app()));
+  // An update moves it to the front, and its card still says what it is.
+  await share(y, "Tea Timer", "Louder, and it stops when you do", {}, "App"); await m.go("/"); await sleep(900); const [first, other] = await m.p.$$eval(".wall li", (l) => l.slice(0, 2).map((x) => [x.querySelector(".name").ariaLabel, x.querySelector(".line")?.textContent, x.querySelector(".who").textContent]));
+  ok("an updated one keeps its description", first[0] === "Tea Timer" && first[1] === "Three minutes, then it nags you", first.join(" | ")); ok("and says it was just updated", /, just updated$/.test(first[2]) && !/updated/.test(other[2]), `${first[2]} | ${other[2]}`); await m.shot("wall-10-updated");
   await m.go("/"); await act(y, "want.add", { group: g, text: "A bin rota" }); await sleep(400); ok("a wish shows under the line", await m.sees("A bin rota")); ok("kept apart from what's shared", !!ts);
 } catch (e) { await m.shot("wall-stuck"); ok(`it got to the end: ${e.message}`, false, e.stack.split("\n").slice(0, 4).join("\n")); }
 await s.end();
