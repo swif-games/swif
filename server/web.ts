@@ -439,7 +439,9 @@ async function friend(q: IncomingMessage, res: Res, url: URL, addr: string) {
     // Only swif's own page may change who you are in an app. Another app could send you here with a ticket of its maker's, and what you save next would be theirs.
     const by = q.headers.referer ? URL.parse(q.headers.referer)?.origin ?? "" : undefined, had = by === undefined ? w.passFor<Pass>(cookies(q)[APP] ?? "") : undefined;
     if (by === undefined ? had && had.user !== p.user : by !== site.origin) return shut(res);
-    res.writeHead(302, { location: "/", "cache-control": "no-store", "referrer-policy": "no-referrer", "set-cookie": apart ? setCookie(APP, w.pass(p, 12 * 36e5), 0.5).replace("SameSite=Lax", "SameSite=None; Partitioned") : setCookie(APP, w.pass(p, 12 * 36e5), 0.5) }); return void res.end();
+    // People leave things open for days, and what they do then has to be saved too. It still ends with their sign-in, and every request looks whether they may.
+    const days = p.app && !p.trial ? 30 : 0.5, c = setCookie(APP, w.pass(p, days * 864e5), days);
+    res.writeHead(302, { location: "/", "cache-control": "no-store", "referrer-policy": "no-referrer", "set-cookie": apart ? c.replace("SameSite=Lax", "SameSite=None; Partitioned") : c }); return void res.end();
   }
   const p = w.passFor<Pass>(cookies(q)[APP] ?? "");
   if (!p || (p.app ? a?.id !== p.app : addr !== `${p.draft}-try.${apps}`)) return shut(res);

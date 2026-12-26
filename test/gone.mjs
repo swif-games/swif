@@ -1,4 +1,5 @@
 // swif is away for longer than a moment, and something in between says so, like the tunnel does. What's open carries on by itself after that. node test/gone.mjs
+import { DatabaseSync } from "node:sqlite"; import { join } from "node:path";
 import { begin, ok, sleep } from "./kit.mjs";
 const s = await begin(8881, { FRONT: "1" }), dan = await s.person("Dan"), eve = await s.person("Eve"), act = (x, op, a) => x.ask("do", { op, a });
 const page = `<title>Votes</title><h1>Votes</h1><script>window.heard = []; swif.data.on((k, v) => heard.push([k, v]));</script>`;
@@ -23,6 +24,11 @@ try {
 
   // Only a moment, which the browser gets over by itself. What changed in it still counts.
   s.lose("Eve"); s.lose("Eve", false); await set(dan, "blink", 5); ok("nothing is missed in a short one", (await has(eve, "blink", 9000)) === 5);
+
+  // Left open overnight. The clock goes on 13 hours for what lets her in: on the server, and in her browser.
+  { const later = 13 * 36e5, d = new DatabaseSync(join(s.data, "swif.db")); d.exec("pragma busy_timeout = 4000"); d.prepare("update passes set until = until - ?").run(later); d.close();
+    const all = (await eve.ctx.cookies()).filter((c) => c.name.endsWith("swif-app")); ok("her browser has what lets her in", all.length === 1, all.length); for (const c of all) { await eve.ctx.deleteCookie(c); if (c.expires - later / 1000 > Date.now() / 1000) await eve.ctx.setCookie({ ...c, expires: c.expires - later / 1000 }); } }
+  await set(eve, "morning", 6); ok("what she does the next day is still saved", (await has(dan, "morning", 4000)) === 6); await eve.go(`/a/${app}`); await eve.press("Open"); ok("and is there when she opens it again", (await has(eve, "morning", 3000)) === 6);
 
   // swif itself says no, so there's nothing to wait for.
   let asked = 0; eve.p.on("request", (q) => { if (/__swif\/(saves|live)/.test(q.url())) asked++; }); await act(dan, "group.remove", { group: g, who: (await eve.ask("me")).me }); await sleep(11500); const had = asked; await sleep(6500); ok("a page that isn't hers any more stops asking", asked === had, `${had} ${asked}`);
