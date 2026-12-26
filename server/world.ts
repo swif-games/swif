@@ -36,6 +36,10 @@ export type Row = { id: string; email: string | null; pass: string | null; doc: 
 export const user = (id: Who): User | undefined => { const u = one<Row>("select * from users where id = ?", id); return u && { ...JSON.parse(u.doc), id }; };
 export const saveUser = ({ id, ...doc }: User) => run("update users set doc = ? where id = ?", JSON.stringify(doc), id);
 const clean = (s: unknown, max: number) => [...String(s ?? "").replace(/[\p{Cc}\p{Co}\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu, " ").replace(/\s+/g, " ").trim()].slice(0, max).join("").trim();
+/** What changed in a version, at most. */
+export const NOTE = 300;
+/** Like clean, but one that's too long ends at a word. */
+export const short = (s: unknown, max: number) => { const t = clean(s, max + 1); if ([...t].length <= max) return t; const c = clean(t, max - 1), k = c.lastIndexOf(" "); return `${(k > max / 2 ? c.slice(0, k) : c).replace(/[\s.,;:]+$/, "")}…`; };
 /** Several lines, with nothing in it that can't be seen. */
 const cleanText = (s: unknown, max: number) => [...String(s ?? "").replace(/\r/g, "").replace(/[^\P{Cc}\n]|[\p{Co}\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu, "").trim()].slice(0, max).join("");
 export function newUser(name: string, came = false): Who {
@@ -386,7 +390,7 @@ function sendDraft(me: Who, a: Args) {
   if (!old && clash) nope(`${user(clash.by)?.name ?? "Somebody"} already has a ${clash.name} here. Pick another name.`);
   const like = !old && a.same ? linkable(me, a.same, g, d.host.on) : undefined;
   const full = tooBig(me, d, old ?? like); if (full) nope(full.join(". "), 413);
-  const notes = clean(a.note ?? d.note, 140), project = one<{ project: string | null }>("select project from drafts where id = ?", d.id)?.project ?? null;
+  const notes = short(a.note ?? d.note, old || like ? NOTE : 140), project = one<{ project: string | null }>("select project from drafts where id = ?", d.id)?.project ?? null;
   let id: string;
   if (old) {
     addVersion(old, g, buildFrom(d), { notes, via: d.via, v: vFor(family(old).map((x) => x.i), d.version), review: reviewed(d), few: Array.isArray(a.first) ? a.first.map(String) : null });
@@ -489,7 +493,7 @@ export function pushed(me: Who, id: string, d: Draft) {
     // A file nothing in it names could be anybody's, so its maker looks the first time one goes along.
     const set = r.buildAt(x.i, r.ver(x.i)).set, adds = [...(d.only ?? []), ...(d.loose ?? [])].filter((p) => !set || !one("select 1 from files where sid = ? and path = ?", set, p));
     hold ||= [d.guess && `There may be a password in ${some(d.leaks)}`, d.worry && `The AI review found something. ${d.worry.replace(/\.$/, "")}`, news.length && `It ${r.list(news)}`, adds.length && `It adds ${some(adds)}, and swif can't see the app using ${adds.length > 1 ? "them" : "it"}`].filter(Boolean).join(". ") || (x.i.askMe ? "You asked to see every update first" : "");
-    addVersion(x.i, x.g, b, { notes: clean(d.note, 140), via: d.via, v, hold: hold || undefined }); if (d.missed) x.i.versions[0].missed = true;
+    addVersion(x.i, x.g, b, { notes: short(d.note, NOTE), via: d.via, v, hold: hold || undefined }); if (d.missed) x.i.versions[0].missed = true;
     if (hold) { if (adds.length) Object.assign(x.i.versions[0], { adds: adds.slice(0, 2000), odd: { root: d.root, named: adds.filter((p) => d.only?.includes(p)) } }); if (d.guess) x.i.versions[0].guess = d.guess; }
     suit(x.i, d); save(x.i); told(x.g.id);
   }

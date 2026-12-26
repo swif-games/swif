@@ -104,7 +104,7 @@ async function latest(u: Who, id: number) {
   const key = await keyOf(u), r = await ask<Repo>(`/repositories/${Number(id)}`, key), at = `/repos/${r.full_name}`;
   const c = await ask<{ sha: string; commit: { message: string } }>(`${at}/commits/${encodeURIComponent(r.default_branch)}`, key).catch((e) => { throw e instanceof w.Nope && e.status === 404 ? new w.Nope("There's nothing in that project yet.") : e; });
   const git: Git = { repo: r.full_name, id: r.id, main: r.default_branch, public: !r.private, sha: c.sha };
-  return { git, note: w.clean(c.commit.message.split("\n")[0], 140), name: r.name, files: async () => shut(await download(`${api}${at}/zipball/${c.sha}`, key)) };
+  return { git, note: w.short(c.commit.message.split("\n")[0], w.NOTE), name: r.name, files: async () => shut(await download(`${api}${at}/zipball/${c.sha}`, key)) };
 }
 export async function bring(u: Who, group: string, id: unknown, tz: unknown): Promise<w.Draft> {
   const x = await latest(u, Number(id)), d = await hold(u, 150e6, async () => lookOver(u, await x.files(), { folder: x.name, from: "github", group, tz }));

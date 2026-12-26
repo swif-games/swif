@@ -131,7 +131,7 @@
     </section>
     {#if past}<section>
       <h2 class="section-h">Versions</h2>
-      <ul>{#each older ? versions : versions.slice(0, at + 1) as v (v.v)}<li class="ver"><span class="mono">{v.v}</span><p>{v.notes || "No note."}{#if mine && v.missed}{" "}<span class="soft">The AI review couldn't run on this one.</span>{/if}</p>{#if mine && v.v !== live && !v.asking && !v.hold && !v.gone}<button class="btn sm quiet" onclick={() => store.do("app.version", { app: i.id, v: v.v })}>Put everyone on {v.v}</button>{/if}{#if v.v === live && (older || at > 0)}<span class="tag">Live</span>{/if}{#if v.hold}<span class="tag">Waiting for you</span>{/if}<small>{v.when}{v.via ? `, from ${v.via}` : ""}</small></li>{/each}</ul>
+      <ul>{#each older ? versions : versions.slice(0, at + 1) as v, n (v.v)}<li class="ver"><div><span class="mono">{v.v}</span><small>{v.when}</small>{#if v.v === live && (older || at > 0)}<span class="tag">Live</span>{/if}{#if v.hold}<span class="tag">Waiting for you</span>{/if}{#if mine && v.v !== live && !v.asking && !v.hold && !v.gone}<button class="btn sm quiet" onclick={() => store.do("app.version", { app: i.id, v: v.v })}>{n > at ? "Go back to" : "Go to"} {v.v}</button>{/if}</div><p>{v.notes || "No note."}{#if mine && v.missed}{" "}<span class="soft">The AI review couldn't run on this one.</span>{/if}</p></li>{/each}</ul>
       {#if versions.length > at + 1}<button class="link more" aria-expanded={older} onclick={() => (older = !older)}>{older ? "Hide older versions" : "Older versions"}</button>{/if}
     </section>{/if}
     {#if mine}
@@ -223,9 +223,10 @@
   .last { margin-top: 14px; }
   .on .link { flex: none; margin-left: auto; min-height: 28px; white-space: nowrap; } .addr .link { flex: none; white-space: nowrap; }
   .col { display: grid; gap: 40px; align-content: start; }
-  .ver, .who, .note { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .who, .note { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .ver { padding: 14px 0; border-bottom: 1px solid var(--line); } .ver div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 24px; } .ver .btn { margin-left: auto; }
   .who { align-items: center; }
-  .ver p { flex: 1; font-family: var(--body); color: var(--text-2); }
+  .ver p { margin-top: 4px; font: 15px/1.5 var(--body); color: var(--text-1); overflow-wrap: anywhere; }
   .caps p { font-family: var(--body); color: var(--text-2); }
   small { font-size: 13px; font-family: var(--body); color: var(--text-3); }
   .who small { margin-left: auto; text-align: right; font-family: var(--body); color: var(--text-2); }
