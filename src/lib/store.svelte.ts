@@ -188,10 +188,13 @@ class Store {
     let was = false;
     live.onopen = () => { if (was) void this.load(); was = true; this.adrift = false; };
     live.onmessage = () => void this.load().catch(() => {});
-    live.onerror = () => { this.adrift = true; if (live.readyState === 2) { this.#live = null; setTimeout(() => void this.load().catch(() => {}), 5000); } };
+    live.onerror = () => { this.adrift = true; if (live.readyState === 2 && this.#live === live) { this.#live = null; this.#later(); } };
   }
+  /** The browser stops trying once something in between says swif isn't there. This keeps asking until it is. */
+  #trying: ReturnType<typeof setTimeout> | undefined;
+  #later() { clearTimeout(this.#trying); this.#trying = setTimeout(() => void this.load().catch(() => this.#later()), 5000); }
   /** The browser keeps pages you've left, and their connections, and it only allows a few. So one that's left lets go. */
-  leave() { this.#live?.close(); this.#live = null; }
+  leave() { clearTimeout(this.#trying); this.#live?.close(); this.#live = null; }
   /** Asks the server to do something, then shows how things stand. False when it said no, which you've been told. */
   async do(op: string, a: Record<string, unknown> = {}, said = "", /** Shows a no where it belongs, not in the corner. */ no?: (text: string, status: number) => void): Promise<false | Record<string, never> & { say?: string }> {
     try {

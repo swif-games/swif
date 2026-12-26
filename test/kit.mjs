@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import http from "node:http";
 import dns from "node:dns";
 import puppeteer from "puppeteer-core";
 
@@ -22,13 +23,21 @@ export const done = () => { console.log(`${good} good, ${bad.length} bad${bad.le
 export async function begin(port, env = {}) {
   port += Number(process.env.SHIFT ?? 0);
   // With a site of its own already up, it's used as it is.
-  const { SITE, ...more } = env; env = more;
+  const { SITE, FRONT, ...more } = env; env = more;
   const data = mkdtempSync(join(tmpdir(), "swif-test-")), site = SITE ?? `http://swif.localhost:${port}`;
-  const all = { ...process.env, PORT: String(port), SWIF_DATA: data, SWIF_SITE: site, SWIF_TESTS: "1", NODE_NO_WARNINGS: "1", ...env };
+  const all = { ...process.env, PORT: String(port + (FRONT ? 1 : 0)), SWIF_DATA: data, SWIF_SITE: site, SWIF_TESTS: "1", NODE_NO_WARNINGS: "1", ...env };
   const server = SITE ? undefined : spawn(process.execPath, ["server/main.ts"], { cwd: root, env: all, stdio: ["ignore", "pipe", "pipe"] });
   process.once("exit", () => server?.kill());
   let log = SITE ? "swif is on" : ""; server?.stdout.on("data", (d) => (log += d)); server?.stderr.on("data", (d) => { log += d; if (!/ExperimentalWarning/.test(String(d))) process.stderr.write(`[server] ${d}`); });
   for (let k = 0; k < 100 && !log.includes("swif is on"); k++) await sleep(100);
+  // With FRONT there's something in between, like the tunnel. For whoever is in `cut` it says swif isn't there, the way Cloudflare does.
+  const cut = new Set(), open = new Set();
+  if (FRONT) await new Promise((y) => http.createServer((q, r) => {
+    const who = q.headers["x-test-who"]; if (cut.has(who)) { q.resume(); r.writeHead(530, { "content-type": "text/plain" }); return void r.end("error code: 1033"); }
+    const up = http.request({ host: "127.0.0.1", port: port + 1, method: q.method, path: q.url, headers: q.headers, agent: false }, (a) => { r.writeHead(a.statusCode, a.headers); a.on("error", () => r.destroy()); a.pipe(r); }), o = { who, end: () => { up.destroy(); r.destroy(); } };
+    open.add(o); r.on("close", () => { open.delete(o); up.destroy(); }); up.on("error", () => r.destroy()); q.pipe(up);
+  }).listen(port, "127.0.0.1", y).unref());
+  const lose = (who, on = true) => { if (!on) return void cut.delete(who); cut.add(who); for (const o of open) if (o.who === who) o.end(); };
   // A server has no mouse, and Chrome hides what only shows on hover there. This says there is one.
   const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ["--no-first-run", "--mute-audio", "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4"] });
   const people = [];
@@ -39,7 +48,7 @@ export async function begin(port, env = {}) {
   async function starts(send) { const was = inside((d) => d.prepare("select v from settings where k = 'host'").get()?.v), out = await send(hostPath().slice(6)); inside((d) => { const put = d.prepare("insert into settings values (?, ?) on conflict (k) do update set v = excluded.v"); if (was) put.run("host", was); put.run("friends", "20"); }); return out; }
   /** Somebody at a computer of their own. */
   async function person(name) {
-    const ctx = await browser.createBrowserContext(), p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 860 });
+    const ctx = await browser.createBrowserContext(), p = await ctx.newPage(); await p.setViewport({ width: 1280, height: 860 }); if (FRONT) await p.setExtraHTTPHeaders({ "x-test-who": name });
     // On Windows, wherever the test runs, unless it says otherwise.
     await p.setUserAgent((await browser.userAgent()).replace(/\([^)]*\)/, "(Windows NT 10.0; Win64; x64)"));
     await ctx.overridePermissions(site, ["clipboard-read", "clipboard-write", "clipboard-sanitized-write"]);
@@ -82,5 +91,5 @@ export async function begin(port, env = {}) {
     try { rmSync(data, { recursive: true, force: true }); } catch {}
     done();
   }
-  return { site, port, data, env: all, person, end, hostPath, log: () => log };
+  return { site, port, data, env: all, person, end, hostPath, lose, log: () => log };
 }

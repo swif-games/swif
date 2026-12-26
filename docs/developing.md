@@ -32,6 +32,7 @@ node test/ai.mjs        # the AI features, against a pretend AI
 node test/company.mjs   # the same with OpenAI and Google, against pretend ones
 node test/away.mjs      # email and the second backup, against pretend ones
 node test/take.mjs      # moving to another computer
+node test/gone.mjs      # swif is away for a while, and what's open carries on by itself after that
 node test/join.mjs      # an invite for somebody who has an account already, and moving a name-only one into it
 node test/also.mjs      # one game in several groups: one update reaches them all, and what stays apart
 node test/one.mjs       # sharing what's in another group already, and making separate copies one

@@ -16,16 +16,16 @@
     setTimeout(() => { let u; try { u = new URL(src); } catch { return; } if (u.origin !== location.origin || !el.isConnected || (el.currentSrc || el.src || el.href) !== src || el.naturalWidth || lost++) return; let p = u.pathname.slice(1); try { p = decodeURIComponent(p); } catch {} post("broke", { text: p, gone: true }); }, 1500);
   }, true);
   // What it saves lives with swif, so it's there on every computer, and shared if its maker says so.
-  const m = new Map(Object.entries(S.saves)), waiting = new Map(), hear = new Set();
-  let t = 0, busy = false;
+  const m = new Map(Object.entries(S.saves)), waiting = new Map(), going = new Set(), hear = new Set();
+  let t = 0, busy = false, newer = null;
   const send = async (last) => {
     clearTimeout(t); t = 0;
     if (!waiting.size || (busy && !last)) return;
-    const ch = [...waiting]; waiting.clear(); busy = true;
-    const r = await post("save", { ch, from: S.id }, last); busy = false;
+    const ch = [...waiting]; waiting.clear(); busy = true; for (const [k] of ch) going.add(k);
+    const r = await post("save", { ch, from: S.id }, last); busy = false; for (const [k] of ch) going.delete(k);
     if (!r || r.status >= 500 || r.status === 429) { for (const [k, v] of ch) if (!waiting.has(k)) waiting.set(k, v); t = setTimeout(send, 3000); } else if (waiting.size) t = setTimeout(send, 60);
   };
-  const put = (k, v) => { waiting.set(k, v); if (!t && !busy) t = setTimeout(send, 120); };
+  const put = (k, v) => { waiting.set(k, v); if (newer) newer.add(k); if (!t && !busy) t = setTimeout(send, 120); };
   addEventListener("pagehide", () => send(true));
   document.addEventListener("visibilitychange", () => { if (document.hidden) send(true); });
   const like = (m, put) => new Proxy({
@@ -40,20 +40,41 @@
   Object.defineProperty(window, "swif", { value: Object.freeze({ me: S.me, maker: S.maker, people: Object.freeze(S.people), data, turn: (n) => { post("turn", { name: String(n) }); } }) });
   for (const k of ["RTCPeerConnection", "webkitRTCPeerConnection"]) Object.defineProperty(window, k, { value: undefined });
   // Somebody else changed something while you're looking.
-  const live = new EventSource(`/__swif/live?from=${S.id}`);
-  // A page you've left lets go of its line. Coming back to it starts it again, with what changed since.
-  addEventListener("pagehide", () => live.close()); addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
-  live.onmessage = (e) => {
-    const x = json(e.data);
-    if (!x) return;
-    if (x.again) return location.reload();
-    if (waiting.has(x.k)) return;
-    const old = m.has(x.k) ? m.get(x.k) : null;
-    if (x.v === null) m.delete(x.k); else m.set(x.k, x.v);
-    if (old === x.v) return;
-    const ev = new Event("storage"); Object.assign(ev, { key: x.k, oldValue: old, newValue: x.v, url: location.href }); try { Object.defineProperty(ev, "storageArea", { value: local }); } catch {}
+  const took = (k, v) => {
+    const old = m.has(k) ? m.get(k) : null;
+    if (v === null) m.delete(k); else m.set(k, v);
+    if (old === v) return;
+    const ev = new Event("storage"); Object.assign(ev, { key: k, oldValue: old, newValue: v, url: location.href }); try { Object.defineProperty(ev, "storageArea", { value: local }); } catch {}
     dispatchEvent(ev);
-    for (const f of hear) try { f(x.k, x.v === null ? undefined : json(x.v)); } catch (err) { setTimeout(() => { throw err; }); }
+    for (const f of hear) try { f(k, v === null ? undefined : json(v)); } catch (err) { setTimeout(() => { throw err; }); }
   };
+  // What they changed while the line was down. Anything that changed here since it asked is newer, so that stays.
+  const catchUp = async () => {
+    const mine = (newer = new Set([...waiting.keys(), ...going]));
+    const r = await fetch("/__swif/saves").catch(() => null), x = r && r.status === 200 ? await r.json().catch(() => null) : null;
+    if (newer !== mine) return;
+    newer = null; if (!x) return;
+    const now = new Map(Object.entries(x));
+    for (const k of new Set([...m.keys(), ...now.keys()])) if (!mine.has(k)) took(k, now.has(k) ? now.get(k) : null);
+  };
+  let live, later = 0;
+  const listen = (back) => {
+    live = new EventSource(`/__swif/live?from=${S.id}`);
+    live.onopen = () => { if (back) catchUp(); back = true; };
+    live.onerror = () => { if (live.readyState === 2) again(); };
+    live.onmessage = (e) => {
+      const x = json(e.data);
+      if (!x) return;
+      if (x.again) return location.reload();
+      if (waiting.has(x.k)) return;
+      if (newer) newer.add(x.k);
+      took(x.k, x.v);
+    };
+  };
+  // The browser stops trying once something in between says swif isn't there. This asks until it is, or until swif itself says no.
+  const again = () => { later = setTimeout(async () => { const r = await fetch("/__swif/saves", { method: "HEAD" }).catch(() => null); if (!r || r.status >= 500 || r.status === 429) again(); else if (r.status === 200) listen(true); }, 5000); };
+  listen();
+  // A page you've left lets go of its line. Coming back to it starts it again, with what changed since.
+  addEventListener("pagehide", () => { clearTimeout(later); live.close(); }); addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
   document.currentScript.remove();
 })();

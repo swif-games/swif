@@ -447,8 +447,10 @@ async function friend(q: IncomingMessage, res: Res, url: URL, addr: string) {
   if (p.app) { const x = w.app(p.app); if (!r.maySee(x.i, x.g, p.user)) return shut(res); i = x.i; }
   if (path.startsWith("/__swif/")) {
     if (get && path === "/__swif/live") { if (!i) return json(res, { error: "Not yet." }, 204); stay(q, res, { user: p.user, res, by: p.by, app: i.id, v: p.v, id: String(url.searchParams.get("from")), owner: w.ownerOf(i, p.user) }, () => around(p.user)); return around(p.user); }
-    if (get || q.headers.origin !== own) return json(res, { error: "Not from here." }, 403);
+    if (!get && q.headers.origin !== own) return json(res, { error: "Not from here." }, 403);
     slow(`app ${p.user} ${addr}`, 900, 6e4);
+    // For a page that lost its line for a while: what's saved now, the same as it started with. Trying something out keeps nothing, so there's nothing to give.
+    if (get) return path === "/__swif/saves" && i && !p.trial ? json(res, w.saves(i.id, w.ownerOf(i, p.user))) : json(res, { error: "Not from here." }, 403);
     const x = await args(q, 9e6);
     if (p.trial && path !== "/__swif/broke") return json(res, { ok: true });
     if (i && path === "/__swif/save" && Array.isArray(x.ch)) w.keep(i.id, p.user, x.ch as [string, string | null][], String(x.from ?? ""));
