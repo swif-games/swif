@@ -73,6 +73,10 @@ export function sift(names, read, listed, root = "", first = ["index.html"]) {
       if (/[a-z]/.test(s) && (s.endsWith("/") || (m[2].length > 1 && /[a-z][\w-]{2,}\.?$|\w\/[\w-]+\.?$/.test(s)))) starts.add(`${reach("", s)}\n${dir(same(p))}`);
     }
     for (const m of t.matchAll(/\.([a-z0-9]{1,10})(?=["'`?#])/gi)) ends.add(m[1].toLowerCase());
+    // Names like id + ".webp" say nothing before the ending, but the ids are often listed in the same file. Only pictures, sounds and code count: a page
+    // that saves name + ".csv" says nothing about whose list it sits beside.
+    const bare = new Set([...t.matchAll(/(?:[(,=?:]\s{0,9}[\w$.[\]]{1,80}\s{0,9}\+\s{0,9}["'`]|`\$\{[^{}`]{1,80}\})\.([a-z0-9]{1,10})["'`]/gi)].map((m) => m[1].toLowerCase()));
+    if (bare.size) for (const m of t.matchAll(/["'`]([\w-]{1,80})(?=["'`])/g)) for (const e of bare) for (const s of new Set([dir(same(p)), ""])) { const x = `${s}${same(m[1])}.${e}`; if (at.get(x)?.some((q) => !odd.has(q))) take(x); }
   };
   for (const p of first) take(same(p));
   while (queue.length) {

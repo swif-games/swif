@@ -234,7 +234,7 @@ async function swif(q: IncomingMessage, res: Res, url: URL) {
     return slowly(res, async () => {
       if (smart === "words") return { text: await ai.words(u, name, d, was, a.not ? String(a.not) : undefined) };
       if (smart === "cover") return { pic: await ai.cover(u, name, w.clean(a.line, 140), d, !!a.again) };
-      const x = await ai.review(u, name, d), c = { id: "review", label: "AI review", of: w.readIn(d), state: x.ok ? "ok" as const : "warn" as const, result: x.text };
+      const x = await ai.review(u, name, d), c = { id: "review", label: "AI review", of: w.readIn(d), state: x.part ? "skip" as const : x.ok ? "ok" as const : "warn" as const, result: x.text };
       w.addCheck(u, d.id, c); return { check: c, pick: x.pick && w.pickFor(u, d.id, x.pick) };
     });
   }

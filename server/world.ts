@@ -377,7 +377,7 @@ const okayed = (i: ItemDoc, ids?: string[]) => { if (ids?.length) i.okay = [...n
 /** And what its maker left out stays out. */
 const recall = (i: ItemDoc, d: Draft) => { okayed(i, d.okay); if (d.out) i.out = d.out.length ? d.out : undefined; };
 const suits = (x: unknown) => (["phone", "computer", "both"] as Suits[]).find((k) => k === x);
-const reviewed = (d: Draft) => d.checks.find((c) => c.id === "review" && (c.state === "ok" || c.state === "warn"))?.result;
+const reviewed = (d: Draft) => d.checks.find((c) => c.id === "review" && c.state !== "bad")?.result;
 function sendDraft(me: Who, a: Args) {
   const d = draft(a.id, me), g = inGroup(a.group ?? d.group, me), name = (a.same && !d.of ? mine(a.same, me).i.name : clean(a.name ?? d.name, 40)) || nope("Give it a name first.");
   if (d.app) nope("You've already shared that one.");

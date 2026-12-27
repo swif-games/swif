@@ -317,7 +317,7 @@ export function sifted(d: Draft): Check[] {
   return [
     ...(idle > 0 ? [{ id: "left", label: "Leave out what it doesn't use", state: "ok" as const, result: some(d.left!.filter((p) => !no.has(p)), 8), n: idle }] : []),
     ...(own ? [{ id: "said", label: "Leave out what your project says to", state: "ok" as const, result: some(d.leave!, 8), n: own }] : []),
-    ...(l.length ? [{ id: "goes", label: `swif can't see the app using ${l.length > 3 ? `${l.length} files` : some(l)}`, state: "warn" as const, result: `If ${l.length > 1 ? "they're" : "it's"} part of your app, keep ${it}. Anybody who can open the app could open ${it} too`, n: l.length }] : []),
+    ...(l.length ? [{ id: "goes", label: `swif can't see the app using ${l.length > 3 ? `${l.length} files` : some(l)}`, state: "warn" as const, result: `swif can miss some. If ${l.length > 1 ? "they're" : "it's"} part of your app, keep ${it}, or parts of it won't work. Anybody who can open the app could open ${it} too`, n: l.length }] : []),
     ...(gone ? [{ id: "gone", label: `You left out ${gone === 1 ? "a file" : `${gone} files`}`, state: "ok" as const, result: "Try it first, to see that nothing's missing", n: gone }] : []),
   ];
 }
