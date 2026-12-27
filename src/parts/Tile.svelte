@@ -15,7 +15,9 @@
   import Faces from "./Faces.svelte";
   import Icon from "./Icon.svelte";
   let { item: i, tag = "", top = false, one = false, area = "", nth = 0 }: { item: Item; tag?: string; /** The newest: larger, with its button always there. */ top?: boolean; /** The only one. */ one?: boolean; area?: string; nth?: number } = $props();
-  let w = $state(0), h = $state(0), img = $state<HTMLImageElement>(), ready = $state("");
+  let w = $state(0), h = $state(0), img = $state<HTMLImageElement>();
+  /** The picture that came last, and its size. New each time one loads, so what's worked out from it is worked out again. */
+  let ready = $state.raw({ src: "", w: 0, h: 0 });
   const r = $derived(h ? w / h : 0.75), has = $derived(i.pic ?? i.land);
   /** How tall its banner really is. Only asked when the card is taller than the smallest one swif takes. */
   let deep = $state(0);
@@ -26,7 +28,7 @@
   const flat = $derived(!!i.land && (!i.pic || (form === "on" && r > 1.1))), own = $derived(flat ? i.land : i.pic);
   const src = $derived(form === "strip" || form === "low" ? i.wide! : own ?? picture(i.drawn ?? i.name));
   /** How big the picture may be: its own pixels, and never past what swif asks for. A drawing is sharp at any size. */
-  const real = $derived(ready === src && img && !src.startsWith("data:") ? [img.naturalWidth, img.naturalHeight] : [1e4, 1e4]);
+  const real = $derived(ready.src === src && ready.w && !src.startsWith("data:") ? [ready.w, ready.h] : [1e4, 1e4]);
   const box = $derived.by(() => {
     if (form === "strip") return [Math.min(w, 1200, real[0]), h];
     if (form === "low") { const x = Math.min(w, 1200, real[0]); return [x, x / 3.75]; }
@@ -43,7 +45,7 @@
     return l.join(", ");
   });
   const under = $derived.by(() => {
-    if (ready !== src || !img || !w) return "";
+    if (ready.src !== src || !img?.naturalWidth || !w) return "";
     if (form === "on") return full && box[1] >= h - 1 ? "" : `background:${side(img, box[0], box[1])}`;
     return `--t:${form === "low" ? foot(img) : tint(img)}`;
   });
@@ -74,7 +76,7 @@
 <li class={[form, top && "top", says && "says", one && "one"]} style={area && `grid-area:${area}`} bind:clientWidth={w} bind:clientHeight={h} in:fly={{ y: 14, duration: ms(480), delay: ms(Math.min(nth, 12) * 35), opacity: 0 }}>
   <button class="name" aria-label={i.name} onclick={() => store.go("item", i.id)}></button>
   <div class={["cover", here.length && "busy"]} style={under}>
-    <img class="pic" {src} alt="" draggable="false" bind:this={img} onload={() => (ready = src)} style="width:{w ? `${box[0]}px` : "100%"};height:{h ? `${box[1]}px` : "100%"};{form === "beside" ? "left:0" : "right:0"};{mask && `mask:${mask};mask-composite:intersect`}" />
+    <img class="pic" {src} alt="" draggable="false" bind:this={img} onload={(e) => { const x = e.currentTarget as HTMLImageElement; ready = { src, w: x.naturalWidth, h: x.naturalHeight }; }} style="width:{w ? `${box[0]}px` : "100%"};height:{h ? `${box[1]}px` : "100%"};{form === "beside" ? "left:0" : "right:0"};{mask && `mask:${mask};mask-composite:intersect`}" />
     <span class="shade" style:background={shade}></span>
     {#if tag || off}<div class="tags">{#if tag && (!off || both || needs)}<span class="tag">{tag}</span>{/if}{#if off && (both || !needs)}<span class="tag for" title={says_[off]}><Icon name={sign[off]} size={14} /><span>{says_[off]}</span></span>{/if}</div>{/if}
     {#if here.length}<em title={inIt}><Faces who={here} size={26} max={2} /></em>{/if}

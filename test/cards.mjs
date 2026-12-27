@@ -1,29 +1,21 @@
-// The pictures invites turn into. node test/cards.mjs, and SHOTS=<folder> to look at them.
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { begin, ok } from "./kit.mjs";
-const at = mkdtempSync(join(tmpdir(), "swif-cards-")); process.env.SWIF_DATA = at; process.env.SWIF_SITE = `http://swif.localhost:${8797 + Number(process.env.SHIFT ?? 0)}`;
-const w = await import("../server/world.ts"), { setSetting, token } = await import("../server/db.ts"), { putBlob, lookLink } = await import("../server/intake.ts");
-const zed = w.newUser("Robin"); setSetting("host", zed); const g = w.startGroup(zed, "Reed Shed", "hut"), g2 = w.startGroup(zed, `The <b>"Tuesday" & Thursday</b> Boardgames Club`, "mug"), g3 = w.startGroup(zed, "日本の友達", "moon");
-const add = (group, name, pic) => { const d = lookLink("example.com", group); w.putDraft(zed, { ...d, name }); return w.act(zed, "draft.send", { id: d.id, look: w.lookOf(d), group, name, kind: "Game", pic }).app; };
-let n = 0; const invite = (group, thing) => w.act(zed, "group.invite", { group, who: [`Ana ${++n}`], thing }).links[0].code;
-const pic = `/pic/${putBlob(readFileSync("public/cards/site.png"))}`, fake = `/pic/${putBlob(Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(5000, 7)]))}`;
-const codes = { group: invite(g), long: invite(g2), other: invite(g3), app: invite(g, add(g, "Dice Jail")), pic: invite(g, add(g, "Movie Night Voting", pic)), broken: invite(g, add(g, "Broken Picture", fake)) };
-const s = await begin(8797, { SWIF_DATA: at }), out = process.env.SHOTS; if (out) mkdirSync(out, { recursive: true });
-const site = process.env.SWIF_SITE, meta = async (p) => { const t = await (await fetch(site + p)).text(); return Object.fromEntries([...t.matchAll(/property="(og:[\w:]+)" content="([^"]*)"/g)].map((m) => [m[1], m[2]])); };
-await Promise.all(Object.entries(codes).map(async ([k, c]) => {
-  const m = await meta(`/j/${c}`), t = Date.now(), r = await fetch(m["og:image"]), b = Buffer.from(await r.arrayBuffer());
-  const plain = k === "other"; ok(`${k}: a picture comes back`, r.ok && /png/.test(r.headers.get("content-type")) && b.length > 10000, `${r.status} ${r.headers.get("content-type")} ${b.length}`);
-  if (/png/.test(r.headers.get("content-type"))) ok(`${k}: 1200 by 630`, b.readUInt32BE(16) === 1200 && b.readUInt32BE(20) === 630);
-  ok(`${k}: ${plain ? "the plain one" : "its own, not the plain one"}`, b.equals(readFileSync("public/cards/site.png")) === plain);
-  if (out) { writeFileSync(join(out, `card-${k}.${/png/.test(r.headers.get("content-type")) ? "png" : "jpg"}`), b); console.log(k, Math.round(b.length / 1024), "KB", Date.now() - t, "ms", m["og:title"]); }
-}));
-const a = await meta(`/j/${codes.app}`); ok("an app's invite says which app", a["og:title"] === "Robin invited you to play Dice Jail" && /in Reed Shed/.test(a["og:description"]), JSON.stringify(a));
-ok("nothing in a name gets into the page", !(await (await fetch(`${site}/j/${codes.long}`)).text()).includes("<b>"));
-ok("a made-up link gets the plain picture", /broken\.png/.test((await meta(`/j/${token(20)}`))["og:image"]) && (await (await fetch(`${site}/card/${token(20)}/${"0".repeat(24)}.png`)).arrayBuffer()).byteLength === readFileSync("public/cards/site.png").length);
-{ const before = (await meta(`/j/${codes.group}`))["og:image"]; const p = await s.person("Ana"); await p.go(`/j/${codes.group}`); await p.sees("Reed Shed"); ok("looking at the picture doesn't use the link up", (await meta(`/j/${codes.group}`))["og:image"] === before); }
-{ const four = await Promise.all([1, 2, 3, 4, 5].map(async () => { const m = await meta(`/j/${invite(g2)}`); return Buffer.from(await (await fetch(m["og:image"])).arrayBuffer()); })), same = (a, b) => four[a].equals(four[b]);
-  if (out) four.slice(0, 4).forEach((b, i) => writeFileSync(join(out, `turn-${i + 1}.png`), b));
-  ok("a group's invites take turns between four pictures", ![[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]].some(([a, b]) => same(a, b)) && same(0, 4)); }
+// A card keeps its picture when the window changes shape for a moment, like on its way to another monitor. SHOTS=<folder> node test/cards.mjs
+import { begin, ok, sleep } from "./kit.mjs";
+const s = await begin(8968), dan = await s.person("Dan"), act = (op, a) => dan.ask("do", { op, a });
+try {
+  await dan.go("/"); await dan.ask("begin", { name: "Dan", email: "dan@example.com", pass: "a good long password", group: "Flat 4", emblem: "cat" }); await dan.go("/"); const g = (await dan.ask("me")).groups[0].id;
+  const drawn = (as, w, h, hue) => dan.p.evaluate(async (as, w, h, hue) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.fillStyle = `hsl(${hue} 70% 60%)`; x.fillRect(0, 0, w, h); const b = await new Promise((y) => c.toBlob(y, "image/png")); return (await (await fetch(`/api/pic?as=${as}`, { method: "POST", headers: { "x-swif": "1" }, body: b })).json()).pic; }, as, w, h, hue);
+  let hue = 0; for (const name of ["Kite", "Moss", "Plum", "Reef", "Tarn"]) {
+    const d = await dan.p.evaluate(async (group, name) => { const html = `<title>${name}</title><h1>${name}</h1>`; return (await fetch("/api/upload", { method: "POST", headers: { "x-swif": "1" }, body: new Blob([JSON.stringify({ group, files: [["index.html", new Blob([html]).size]] }) + "\n", html]) })).json(); }, g, name);
+    await act("draft.send", { id: d.id, group: g, name, note: "Race your friends", kind: "Game" }); const id = (await dan.ask("me")).items[g].find((i) => i.name === name).id; hue += 60; await act("app.edit", { app: id, pic: await drawn("cover", 900, 1200, hue), land: await drawn("landscape", 1200, 900, hue) }); }
+  // Pictures take a moment to come. The browser lets go of the ones it isn't showing, as it does when swif has been open for a while.
+  const cdp = await dan.p.createCDPSession(), forget = async () => { await cdp.send("Memory.simulatePressureNotification", { level: "critical" }); await cdp.send("HeapProfiler.collectGarbage"); await sleep(200); };
+  await dan.p.setCacheEnabled(false); await dan.p.setRequestInterception(true); dan.p.on("request", (r) => setTimeout(() => r.continue().catch(() => {}), r.url().includes("/pic/") ? 120 : 0));
+  const size = (width, height) => dan.p.setViewport({ width, height });
+  /** Cards whose picture doesn't reach across them, or that are the wrong one for their shape. */
+  const wrong = () => dan.p.evaluate(() => [...document.querySelectorAll(".wall > li")].flatMap((l) => { const i = l.querySelector(".pic"), r = i.getBoundingClientRect(), b = l.getBoundingClientRect(), n = l.querySelector(".name").getAttribute("aria-label"); return r.width < b.width * 0.6 || r.height < b.height * 0.6 || !i.naturalWidth ? [`${n} ${Math.round(r.width)}x${Math.round(r.height)} in ${Math.round(b.width)}x${Math.round(b.height)}`] : []; }));
+  const narrow = [1306, 814], broad = [1900, 1000]; await size(...narrow); await dan.go("/"); await sleep(900); ok("every card has its picture", !(await wrong()).length, (await wrong()).join(", ")); await dan.shot("cards-1");
+  const shape = () => dan.p.evaluate(() => document.querySelector(".wall > li:last-child .pic").getAttribute("src")), was = await shape(); await size(...broad); await sleep(700); ok("a wider card has its wider picture", (await shape()) !== was && !(await wrong()).length, (await wrong()).join(", ")); await size(...narrow); await sleep(700);
+  for (const ms of [0, 30, 60, 200]) { await forget(); await size(...broad); await sleep(ms); await size(...narrow); await sleep(700); const w = await wrong(); ok(`and it's still there after ${ms} ms in another shape`, !w.length && (await shape()) === was, w.join(", ")); }
+  await dan.shot("cards-2"); ok("nothing broke on the way", !dan.errors.length, dan.errors.join("; "));
+} catch (e) { ok(`it got to the end: ${e.message}`, false, e.stack.split("\n").slice(0, 5).join("\n")); }
 await s.end();
