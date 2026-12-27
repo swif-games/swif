@@ -20,7 +20,7 @@ export type Version = {
   v: string; at: number; /** In words, worked out when it's shown. */ when: string; notes: string; build: Build;
   /** The one everybody was on when this went out. */ was?: string;
   /** Waiting for whoever runs the group. */ asking?: boolean;
-  /** Sent by the maker's agent, and waiting for the maker, because of this. */ hold?: string; /** What was shown, sent back with a yes. */ look?: string; /** Files swif can't see it using, which weren't there before. */ adds?: string[]; /** Where those are, and which swif.json asked for. */ odd?: { root?: string; named: string[] }; /** What may be a password in it. */ guess?: string[];
+  /** Sent by the maker's agent, and waiting for the maker, because of this. */ hold?: string; /** What the AI review found, when that's a reason to wait. */ flaw?: string; /** What was shown, sent back with a yes. */ look?: string; /** Files swif can't see it using, which weren't there before. */ adds?: string[]; /** Where those are, and which swif.json asked for. */ odd?: { root?: string; named: string[] }; /** What may be a password in it. */ guess?: string[];
   /** What it wants that the one before never did. */ more?: string;
   /** What the AI review found, for whoever has to say yes. */ review?: string; /** It couldn't run on this one. */ missed?: boolean;
   /** The agent that sent it. Unset when a person did. */ via?: string;

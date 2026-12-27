@@ -22,6 +22,7 @@
   import Pictures from "./Pictures.svelte";
   import Settings from "./Settings.svelte";
   import { guide, message } from "../lib/guide";
+  import { flawed } from "../lib/tell";
   const s = $derived(store.sheet);
   const i = $derived(s && "id" in s && s.id ? store.find(s.id) : undefined);
   const want = $derived(s?.kind === "want" ? store.wants.find((w) => w.id === s.id) : undefined);
@@ -73,10 +74,11 @@ ${guide(store.groupName, store.crew.slug, location.origin, store.box)}` : "");
       {@const caps = b.caps.filter((c) => c.k !== "net" && !was.caps.some((o) => o.k === c.k))}
       {@const other = /It calls itself .*?, so it may be the wrong folder/.exec(v.hold ?? "")?.[0]}
       {#if other}<p>{other}. Try it first, to see that it's the right one.</p>{/if}
+      {#if v.flaw}<div class="adds"><p>The AI review found something. {v.flaw}.</p><button class="btn sm quiet" onclick={() => store.copy(flawed(i.name, v.flaw!, v.v), "Copied. Now paste it to your AI")}>Copy for my AI</button></div>{/if}
       {#if hosts.length || caps.length}
         <div><p class="label">New in {v.v}</p><ul class="caps">{#if hosts.length}<li class="new"><Icon name="net" /><p><b>{capName.net}</b>Connects to {hosts.join(", ")}</p><span class="tag">New</span></li>{/if}{#each caps as c (c.k)}<li class="new"><Icon name={c.k} /><p><b>{capName[c.k]}</b>{c.text}</p><span class="tag">New</span></li>{/each}</ul></div>
         {#if store.shared(i).length}<p class="soft">Each friend still has to allow it for themselves.</p>{/if}
-      {:else if /The AI review found/.test(v.hold ?? "")}<p>{v.hold!.replace(/^.*?(?=The AI review found)/, "").replace(/\. It adds .*$/, "")}.</p>
+      {:else if /The AI review found/.test(v.hold ?? "")}{#if !v.flaw}<p>{v.hold!.replace(/^.*?(?=The AI review found)/, "").replace(/\. It adds .*$/, "")}.</p>{/if}
       {:else if /^You left out/.test(v.hold ?? "")}<p class="soft">You left out what was new. It stays out of the next updates too, unless the app starts using it.</p>
       {:else if !adds.length && !maybe && !other}<p class="soft">It asks for nothing new. You asked to see every update first.</p>{/if}
       {#if maybe}<div class="adds"><p>{!finds ? "There may be a password in it." : finds.length > 1 ? `These ${finds.length} may be passwords, and friends could read them. If none of them are, send it, and swif won't ask about them again.` : "This may be a password, and friends could read it. If it isn't one, send it, and swif won't ask about it again."}</p>{#if finds?.length}<Finds {finds} />{/if}</div>{/if}

@@ -312,7 +312,7 @@ export type Draft = {
   /** Nothing in `leaks` is surely a password, so its maker can say these aren't. */ guess?: string[]; /** The ones that aren't. */ okay?: string[]; /** What its maker left out, now or before. One that swif.json asked for has = in front. */ out?: string[]; /** The ones that were in it again this time, and stayed out. */ chose?: string[]; /** What swif.json says to leave out. These are in `left` too. */ leave?: string[];
   /** How it was before anything was left out. */ undo?: { set: string; back?: { set: string }; only?: string[]; loose?: string[]; left?: string[]; out?: string[] }; /** When its maker threw it away. */ dropped?: number;
   /** A new version of this one. */ of?: string; /** The one it was sent from the same project as, in another group. */ same?: string; /** The one it became. */ app?: string; via?: string; pic?: string; /** The same art, cut landscape. */ land?: string; wide?: string; icon?: string; mark?: string; git?: Git;
-  /** Why its maker should look before it goes out by itself. */ worry?: string; /** The AI review should have run on it and couldn't. */ missed?: boolean;
+  /** Why its maker should look before it goes out by itself, and the part of that the AI review found. */ worry?: string; flaw?: string; /** The AI review should have run on it and couldn't. */ missed?: boolean;
   /** The line about it, when AI wrote it. */ wrote?: string;
 };
 export const draft = (id: unknown, w: Who): Draft => { const d = one<{ doc: string }>("select doc from drafts where id = ? and user = ?", String(id), w) ?? nope("That one's gone. Start again.", 404); return { ...JSON.parse(d.doc), id: String(id) }; };
@@ -494,7 +494,7 @@ export function pushed(me: Who, id: string, d: Draft) {
     const set = r.buildAt(x.i, r.ver(x.i)).set, adds = [...(d.only ?? []), ...(d.loose ?? [])].filter((p) => !set || !one("select 1 from files where sid = ? and path = ?", set, p));
     hold ||= [d.guess && `There may be a password in ${some(d.leaks)}`, d.worry && `The AI review found something. ${d.worry.replace(/\.$/, "")}`, news.length && `It ${r.list(news)}`, adds.length && `It adds ${some(adds)}, and swif can't see the app using ${adds.length > 1 ? "them" : "it"}`].filter(Boolean).join(". ") || (x.i.askMe ? "You asked to see every update first" : "");
     addVersion(x.i, x.g, b, { notes: short(d.note, NOTE), via: d.via, v, hold: hold || undefined }); if (d.missed) x.i.versions[0].missed = true;
-    if (hold) { if (adds.length) Object.assign(x.i.versions[0], { adds: adds.slice(0, 2000), odd: { root: d.root, named: adds.filter((p) => d.only?.includes(p)) } }); if (d.guess) x.i.versions[0].guess = d.guess; }
+    if (hold) { if (d.flaw) x.i.versions[0].flaw = d.flaw; if (adds.length) Object.assign(x.i.versions[0], { adds: adds.slice(0, 2000), odd: { root: d.root, named: adds.filter((p) => d.only?.includes(p)) } }); if (d.guess) x.i.versions[0].guess = d.guess; }
     suit(x.i, d); save(x.i); told(x.g.id);
   }
   return { v: i.versions[0].v, state: i.versions[0].hold ? "held" : i.versions[0].asking ? "asking" : "out", why: i.versions[0].hold, also: also.filter((x) => !x.i.versions[0].hold && !x.i.versions[0].asking).map((x) => x.g.name) };
@@ -666,7 +666,7 @@ export const does: Record<string, Does> = {
   /** Yes to something your agent wanted to send. */
   "app.release": (me, a) => {
     const { i, g } = mine(a.app, me), v = i.versions[0].v; if (!i.versions[0].hold) return; saw(i.versions[0].build, a.look);
-    const out = ({ i, g }: { i: Item; g: Group }) => { okayed(i, i.versions[0].guess); Object.assign(i.versions[0], { hold: undefined, adds: undefined, odd: undefined, guess: undefined }); if (r.asksIn(i, g)) { i.versions[0].asking = true; save(i); told(g.id); return { say: `Asked. ${i.name} ${v} goes out once it's allowed` }; } save(i); return useVersion(me, i.id, v); };
+    const out = ({ i, g }: { i: Item; g: Group }) => { okayed(i, i.versions[0].guess); Object.assign(i.versions[0], { hold: undefined, flaw: undefined, adds: undefined, odd: undefined, guess: undefined }); if (r.asksIn(i, g)) { i.versions[0].asking = true; save(i); told(g.id); return { say: `Asked. ${i.name} ${v} goes out once it's allowed` }; } save(i); return useVersion(me, i.id, v); };
     for (const x of others(i)) if (x.i.versions[0].v === v && x.i.versions[0].hold) out(x);
     return out({ i, g });
   },

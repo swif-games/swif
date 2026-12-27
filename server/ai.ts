@@ -197,5 +197,5 @@ export async function forPush(u: Who, name: string, d: w.Draft, was?: Pick<Build
   if (note.status === "fulfilled") d.note = note.value;
   // It doesn't wait for a review that can't run, but its maker sees that it went without.
   if (seen.status !== "fulfilled") return void (d.missed = true);
-  return seen.value.hold ? seen.value.text : undefined;
+  return seen.value.hold ? (d.flaw = seen.value.text) : undefined;
 }

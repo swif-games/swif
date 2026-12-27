@@ -8,6 +8,7 @@
   import { allHosts, before, jobWord } from "../lib/rules";
   import { guide, message } from "../lib/guide";
   import { names, store, type Check, type Find, type Inside } from "../lib/store.svelte";
+  import { flawed } from "../lib/tell";
   import Cover from "../parts/Cover.svelte";
   import Elsewhere from "../parts/Elsewhere.svelte";
   import AppIcon from "../parts/AppIcon.svelte";
@@ -142,7 +143,7 @@
       {#if read && !stuck}<p class="fine"><i class="px on"></i><span><b>AI review:</b> {read[0].toLowerCase()}{read.slice(1)}</span></p>{/if}
       <ul aria-live="polite">
         {#each d.phase === "reading" || checks ? d.checks : d.checks.filter((c) => (flagged(c) || c.id === "gone") && c !== stuck) as c (c.id)}
-          <li class={["check", c.state === "wait" && "wait"]}><i class={["px", { ok: "on", bad: "bad", run: "run", wait: "", skip: "", warn: "warn" }[c.state]]}></i><p><b>{c.label}</b>{#if c.result}<small class={[c.state === "bad" && "err"]}>{c.result}</small>{/if}</p>{#if c.id === "goes"}{#if (c.n ?? 0) > 3 && !all}<button class="btn sm quiet" onclick={files}>See which</button>{:else}<button class="btn sm quiet" onclick={() => drop()}>Leave {c.n === 1 ? "it" : "them"} out</button>{/if}{:else if c.id === "gone"}<button class="btn sm quiet" onclick={back}>Put {c.n === 1 ? "it" : "them"} back</button>{/if}</li>
+          <li class={["check", c.state === "wait" && "wait"]}><i class={["px", { ok: "on", bad: "bad", run: "run", wait: "", skip: "", warn: "warn" }[c.state]]}></i><p><b>{c.label}</b>{#if c.result}<small class={[c.state === "bad" && "err"]}>{c.result}</small>{/if}</p>{#if c.id === "goes"}{#if (c.n ?? 0) > 3 && !all}<button class="btn sm quiet" onclick={files}>See which</button>{:else}<button class="btn sm quiet" onclick={() => drop()}>Leave {c.n === 1 ? "it" : "them"} out</button>{/if}{:else if c.id === "gone"}<button class="btn sm quiet" onclick={back}>Put {c.n === 1 ? "it" : "them"} back</button>{:else if c.id === "review" && c.state === "warn" && c.result}<button class="btn sm quiet" onclick={() => store.copy(flawed(d!.name, c.result!), "Copied. Now paste it to your AI")}>Copy for my AI</button>{/if}</li>
         {/each}
       </ul>
       {#if all && d.phase === "ready"}<div class="files" transition:slide={{ duration: ms(180) }}>
