@@ -109,6 +109,9 @@ class Store {
   app = $state(false);
   /** You've just joined in a browser, on a computer there's an app for. It stays until you have it or say no. */
   getApp = $state((() => { try { return localStorage.getItem("swif:get-app") === "1"; } catch { return false; } })());
+  /** Whether games show how smoothly they run. It's for this browser only, because every computer is different. */
+  fps = $state((() => { try { return localStorage.getItem("swif:fps") === "1"; } catch { return false; } })());
+  showFps(on: boolean) { this.fps = on; try { if (on) localStorage.setItem("swif:fps", "1"); else localStorage.removeItem("swif:fps"); } catch { /* It just won't be remembered. */ } }
   offerApp(on: boolean) { this.getApp = on; try { if (on) localStorage.setItem("swif:get-app", "1"); else localStorage.removeItem("swif:get-app"); } catch { /* It just won't be remembered. */ } }
   /** Whether you can start a group here. */
   mayStart = $state(false);

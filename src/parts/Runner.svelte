@@ -22,9 +22,15 @@
   const tall = $derived(slim(i)), scan = $derived(tall && hold() === "computer" && reachable && !store.nomail && !store.tryV && i!.id !== "draft");
   const caps = $derived(!i ? [] : i.id === "draft" ? i.caps : store.built(i).caps);
   let frame = $state<HTMLIFrameElement>();
+  /** How smoothly it runs, when that's shown. */
+  let pace = $state<{ fps: number; wait: number } | null>(null);
+  $effect(() => { void store.frame?.url; pace = null; });
   function hear(e: MessageEvent) {
     if (!i || !frame || e.source !== frame.contentWindow) return;
-    const { broke } = e.data ?? {};
+    const { broke, here, fps, wait } = e.data ?? {};
+    // A page of the game's just started. It only counts when it's asked to.
+    if (here === true && i.kind === "Game" && store.fps) { pace = null; frame.contentWindow!.postMessage({ swif: "fps" }, e.origin); }
+    if (store.fps && Number.isFinite(fps) && Number.isFinite(wait)) pace = { fps: Math.min(999, Math.max(0, Math.round(fps))), wait: Math.max(0, Math.round(wait)) };
     if (typeof broke === "string" && store.mayTell(i)) error = broke.slice(0, 140);
   }
   // ---- Full screen
@@ -92,6 +98,7 @@
         {#if tall}<div class="glow" aria-hidden="true"><Cover id={i.id} pic={i.pic} land={i.land} name={i.drawn ?? i.name} /></div>{/if}
         {#if store.frame}{#key store.frame.url}<iframe class:dark={game && ready !== store.frame.url} bind:this={frame} title={i.name} src={store.frame.url} referrerpolicy="origin" allow={["fullscreen", "gamepad", "autoplay", ...store.frame.allow].join("; ")} onload={() => { ready = store.frame?.url ?? ""; frame?.focus(); }} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-downloads"></iframe>{/key}
         {:else}<p class="stub" role="status" in:fade={{ delay: 400 }}>Opening {i.name}…</p>{/if}
+        {#if game && store.fps && pace}<p class="pace" aria-hidden="true"><b>{pace.fps} fps</b><span>{pace.wait < 1000 ? `${pace.wait} ms` : `${(pace.wait / 1000).toFixed(1)} s`}</span></p>{/if}
         {#if scan}<aside><h4>{store.verb(i)} on your phone</h4><Code {i} /><p>Point its camera here.</p></aside>{/if}
       </div>
     </div>
@@ -121,6 +128,8 @@
   .win:focus { outline: none; }
   iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; } .dark { background: var(--bg); }
   .stage { position: relative; flex: 1; overflow: hidden; }
+  /* Clicks go through it to the game. */
+  .pace { position: absolute; z-index: 1; top: 8px; right: 8px; display: flex; gap: 8px; margin: 0; padding: 3px 8px; border-radius: 7px; font: 500 12px/1.4 var(--body); font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.75); background: rgba(3, 5, 9, 0.6); pointer-events: none; } .pace b { font-weight: 600; color: #fff; }
   .tall { container-type: size; display: grid; place-items: center; background: var(--bg); } .tall iframe { position: relative; width: 420px; height: calc(100% - 40px); max-height: 940px; border-radius: 26px; box-shadow: 0 0 0 1px var(--line-strong), 0 40px 100px -20px #000; }
   .glow { position: absolute; inset: -90px; filter: blur(60px) brightness(0.5); opacity: 0.8; }
   aside { position: absolute; left: calc(50% + 266px); top: 50%; translate: 0 -50%; display: grid; gap: 16px; justify-items: start; } h4 { margin: 0; font: 400 30px/1 var(--head); letter-spacing: 0.002em; color: var(--cream); } aside p { font-size: 15px; color: var(--text-1); }

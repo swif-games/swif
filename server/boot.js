@@ -76,5 +76,19 @@
   listen();
   // A page you've left lets go of its line. Coming back to it starts it again, with what changed since.
   addEventListener("pagehide", () => { clearTimeout(later); live.close(); }); addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+  // How many pictures a second it draws, and the longest wait between two in the last five seconds. Only counted when whoever is playing asked swif to show it.
+  if (parent !== window) {
+    const next = requestAnimationFrame.bind(window), began = performance.now(); let on = false, last = began, since = began, n = 0, most = 0, waits = [];
+    const fresh = () => { last = since = performance.now(); n = most = 0; };
+    const frame = (t) => {
+      if (!on) return; next(frame);
+      n++; most = Math.max(most, t - last); last = Math.max(last, t); if (t - since < 500) return;
+      waits = [...waits, [t, most]].filter(([at]) => t - at < 5000); up({ fps: (n * 1000) / (t - since), wait: Math.max(...waits.map((w) => w[1])) }); since = t; n = most = 0;
+    };
+    // A page nobody can see isn't drawn, and that isn't the game being slow.
+    document.addEventListener("visibilitychange", fresh);
+    addEventListener("message", (e) => { if (e.source !== parent || e.origin !== S.site || !e.data || e.data.swif !== "fps") return; e.stopImmediatePropagation(); if (!on) { on = true; next(frame); } });
+    up({ here: true });
+  }
   document.currentScript.remove();
 })();

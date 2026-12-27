@@ -30,4 +30,17 @@ try {
   await play(game); await sleep(400); ok("it opens that way again", await full()); await p.mouse.move(400, 300); await p.mouse.move(400, 1); await sleep(700); await p.click('.win button[title="Close"]'); await sleep(500); ok("closing leaves full screen too", !(await full()) && !(await open()));
   await play(app); ok("others don't", !(await full())); await close();
   await p.evaluate(() => localStorage.clear()); await p.setViewport({ width: 860, height: 700 }); await play(game); await dan.shot("play-5-narrow"); ok("the bar fits a narrow window", await p.$eval(".win header", (e) => e.scrollWidth <= e.clientWidth));
+
+  // ---- How smoothly it runs. This one stops dead for a moment while it starts, and again when it's clicked.
+  await p.setViewport({ width: 1280, height: 800 }); const stuck = (ms) => `const until = performance.now() + ${ms}; while (performance.now() < until);`, body = `<p id="n">0</p><script>window.heard = []; addEventListener("message", (e) => heard.push(e.data)); addEventListener("click", () => { n.textContent = +n.textContent + 1; ${stuck(700)} }); ${stuck(1300)}</script>`;
+  const slow = await share(g, "Slow Boat", "Game", body), notGame = await share(g, "Slow List", "App", body), pace = () => p.$eval(".pace", (e) => e.innerText.replace(/\s+/g, " ")).catch(() => ""), wait = async () => { const [, n, u] = /([\d.]+) (ms|s)$/.exec(await pace()) ?? []; return n * (u === "s" ? 1000 : 1); };
+  await play(slow); await sleep(900); ok("nothing is shown until you ask for it", (await pace()) === ""); await close();
+  await dan.go("/"); await dan.press(/^You, Dan/); await p.$eval('[aria-label="Show FPS in games"]', (e) => { e.scrollIntoView({ block: "center" }); e.click(); }); await sleep(300); ok("it's a switch in Settings", (await p.$eval('[aria-label="Show FPS in games"]', (e) => e.getAttribute("aria-checked"))) === "true"); await dan.shot("play-6-setting");
+  f = await play(slow); await p.waitForSelector(".pace"); const first = await wait(); ok("a game says how smoothly it runs", /^\d+ fps /.test(await pace()), await pace()); ok("from the moment it starts", first >= 1200, `${first}`); await dan.shot("play-7-fps");
+  const [x, y, wide, tall] = await size(".pace"); ok("in the top right corner of the game", x + wide === 1272 && y > 48 && y < 70, [x, y, wide, tall].join());
+  await sleep(5600); const calm = await wait(); ok("a pause is forgotten after five seconds", calm < 400, `${calm}`); ok("and it counts what's really drawn", parseInt(await pace()) > 20, await pace());
+  await p.mouse.click(x + wide / 2, y + tall / 2); await sleep(1700); ok("clicks go through it to the game", (await f.$eval("#n", (e) => e.textContent)) === "1"); ok("and a new pause shows", (await wait()) >= 650, await pace()); ok("the game never hears about it", (await f.evaluate(() => heard.length)) === 0);
+  await dan.press("Full screen"); await sleep(1200); const at = await size(".pace"); ok("it's there in full screen", (await full()) && at[1] < 12, at.join()); await dan.shot("play-8-fps-full"); await p.evaluate(() => document.exitFullscreen()); await sleep(500);
+  await f.evaluate(() => { location.reload(); }); await sleep(3500); ok("and after the game starts itself again", /fps/.test(await pace())); await close();
+  await play(notGame); await sleep(900); ok("apps don't have it", (await pace()) === ""); await close();
 } catch (e) { ok("it got to the end", false, e.stack); } finally { await s.end(); }
