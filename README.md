@@ -72,7 +72,7 @@ Did it say `EADDRINUSE`, or that running scripts is disabled? [The guide has the
 ## Where AI comes in
 
 - **Your own coding AI** makes the apps and puts them on swif. Use whichever you like.
-- **swif's AI features** are extra, and off until you turn them on. They write descriptions and patch notes, draw covers, and look through an app for anything suspicious. You can bring a key of your own, from Anthropic, OpenAI or Google. A small model like Claude Haiku is enough for everything except covers. [How to turn them on](docs/getting-started.md#turn-on-swifs-ai-features).
+- **swif's AI features** are extra, and off until you turn them on. They write descriptions and patch notes, draw covers, and look through an app for anything suspicious. You can bring a key of your own, from Anthropic, OpenAI or Google. It starts with a model that suits each job, and you can pick another. [How to turn them on](docs/getting-started.md#turn-on-swifs-ai-features).
 
 swif works without either one.
 

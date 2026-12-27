@@ -31,7 +31,7 @@ One Linux server is enough to start: Ubuntu 24.04, an Intel or AMD processor (no
 
 `swif-web ai on` turns on swif's AI features with a key of your own from Anthropic, OpenAI or Google. It keeps the key locked, and stops at $5 a month, or $1 for each person, until you say otherwise: `swif-web ai month 20`, `swif-web ai each 2`.
 
-Each job can use another model, like `swif-web ai review claude-sonnet-5-6`. [What we'd pick](getting-started.md#turn-on-swifs-ai-features) for each is in the full guide.
+Each job can use another model, like `swif-web ai review claude-haiku-5-5`. [What we'd pick](getting-started.md#turn-on-swifs-ai-features) for each is in the full guide.
 
 To give your friends an app for Windows, Mac or Linux that opens your swif, see [desktop/README.md](../desktop/README.md#one-for-your-own-swif).
 

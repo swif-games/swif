@@ -2,6 +2,7 @@
 // Names of models, prices and how each wants to be asked are from their own pages, December 2026.
 // @ts-ignore It comes without types here.
 import Claude from "./vendor/anthropic/index.mjs";
+import type { Tool } from "./look.ts";
 
 export type Job = "words" | "cover" | "review";
 export type Asked = { model: string; system: string; text: string; effort: "low" | "medium" | "high"; room: number; /** What the answer looks like, when it isn't free text. */ shape?: object; job: Job; /** Who's asking, as letters that mean nothing outside this swif. */ who?: string };
@@ -16,9 +17,15 @@ export type Company = {
   /** Something whoever brings the key has to know. */ mind?: string;
   /** What helps when a key isn't taken, or isn't allowed to do this. */ wrong?: string; barred: string;
   ask(key: string, a: Asked): Promise<Answer>;
+  /** The same, but it can look around first. Only for the companies where we've tried how well that works. */
+  look?(key: string, a: Asked, l: Looks): Promise<Answer>;
 };
 export type Which = "anthropic" | "openai" | "google";
 
+/** A question where it may look around before it answers. swif does the looking, and it all costs at most `cap` dollars. */
+export type Looks = { tools: Tool[]; go(name: string, a: Record<string, unknown>): Promise<string>; cap: number };
+/** How many times it can look, and how long before it has to answer. */
+const LOOKS = 12, LONG = 90_000;
 /** Why a company said no: its account has run out of money or hit a limit of its own, it doesn't serve where this server is, the key is wrong, or it won't answer that question. */
 export type Why = "spent" | "place" | "key" | "wont";
 export class No extends Error { status?: number; why?: Why; constructor(m: string, status?: number, why?: Why) { super(m); this.name = "No"; this.status = status; this.why = why; } }
@@ -52,8 +59,14 @@ async function send(url: string, headers: Record<string, string>, body?: object)
 const cost = (price: Company["price"], model: string, i: number, o: number) => { const all = Object.values(price), [a, b] = price[model] ?? all[all.length - 1]; return (i * a + o * b) / 1e6; };
 /** Some charge more for a very long question. */
 const far = (c: Company, model: string, i: number) => (c === anthropic && model.includes("haiku") && i > 1e5 ? 5 : c === openai && i > 272_000 ? 2 : 1);
-/** The most a question can cost, for before it's asked, and for when nobody heard back what it did. Code comes to about three letters a token, so two is on the safe side. */
-export const most = (c: Company, a: Asked) => { const i = Buffer.byteLength(a.system + a.text) / 2; return cost(c.price, a.model, i, a.room) * far(c, a.model, i); };
+/** Squashed code comes to as little as 1.6 letters a token, so this is on the safe side. */
+const tokens = (t: string) => Buffer.byteLength(t) / 1.5;
+/** The most it can cost to ask something with this many tokens in it. What's new may also be kept for the next turn, which costs a quarter more. */
+const top = (c: Company, model: string, i: number, room: number, keep = 1) => cost(c.price, model, i * keep, room) * far(c, model, i);
+/** The most a question can cost, for before it's asked, and for when nobody heard back what it did. */
+export const most = (c: Company, a: Asked) => top(c, a.model, tokens(a.system + a.text), a.room);
+/** What to set aside for one that looks around first. It's usually done for less than a quarter of this. */
+export const mostLooks = (c: Company, a: Asked) => most(c, a) * 4;
 const count = (n: unknown) => (typeof n === "number" && n > 0 ? n : 0);
 
 /** Again when they're busy or the line drops, but never after waiting too long: they may charge for that one too. */
@@ -65,20 +78,44 @@ async function again<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 const claude = (key: string) => new Claude({ apiKey: key, authToken: null, baseURL: at("https://api.anthropic.com"), maxRetries: 0, timeout: wait });
+/** One turn with Claude, whether it's the only one or not. */
+const turn = (key: string, a: Asked, more: object) => again(() => claude(key).beta.messages.create({
+  model: a.model, max_tokens: a.room, system: a.system, ...more,
+  output_config: { effort: a.effort, ...(a.shape ? { format: { type: "json_schema", schema: a.shape } } : {}) },
+  // Anthropic can turn a request down by mistake. The bigger ones have another model to hand it to.
+  ...(a.model.includes("haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }),
+}));
+type Used = { input_tokens: number; output_tokens: number; cache_creation_input_tokens?: number | null; cache_read_input_tokens?: number | null };
+/** What that was. Keeping something for the next turn costs a quarter more, and reading it again costs a tenth, or half of that on the bigger ones. A long question is counted with everything in it. */
+const paid = (model: string, n: Used) => { const made = n.cache_creation_input_tokens ?? 0, old = n.cache_read_input_tokens ?? 0; return cost(anthropic.price, model, n.input_tokens + made * 1.25 + old * (model.includes("haiku") ? 0.1 : 0.05), n.output_tokens) * far(anthropic, model, n.input_tokens + made + old); };
+const wrote = (x: { content: unknown }) => (x.content as { type: string; text?: string }[]).filter((b) => b.type === "text").map((b) => b.text).join("");
 const anthropic: Company = {
   name: "Anthropic", keys: "platform.claude.com", like: /^sk-ant-/, barred: "Make a new one",
-  usual: { words: "claude-haiku-5-5", cover: "claude-sonnet-5-6", review: "claude-haiku-5-5" },
+  usual: { words: "claude-haiku-5-5", cover: "claude-sonnet-5-6", review: "claude-sonnet-5-6" },
   price: { "claude-haiku-5-5": [0.1, 0.5], "claude-sonnet-5-6": [2, 10], "claude-opus-5-6": [4, 20] },
   async ask(key, a) {
-    const x = await again(() => claude(key).beta.messages.create({
-      model: a.model, max_tokens: a.room, system: a.system, messages: [{ role: "user", content: a.text }],
-      output_config: { effort: a.effort, ...(a.shape ? { format: { type: "json_schema", schema: a.shape } } : {}) },
-      // Anthropic can turn a request down by mistake. The bigger ones have another model to hand it to.
-      ...(a.model.includes("haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" }),
-    }));
-    const n = x.usage;
-    return { cost: cost(this.price, a.model, n.input_tokens + (n.cache_creation_input_tokens ?? 0) * 1.25 + (n.cache_read_input_tokens ?? 0) * 0.1, n.output_tokens) * far(this, a.model, n.input_tokens),
-      text: x.stop_reason === "end_turn" ? (x.content as { type: string; text?: string }[]).filter((b) => b.type === "text").map((b) => b.text).join("") : undefined };
+    const x = await turn(key, a, { messages: [{ role: "user", content: a.text }] });
+    return { cost: paid(a.model, x.usage), text: x.stop_reason === "end_turn" ? wrote(x) : undefined };
+  },
+  async look(key, a, l) {
+    const messages: object[] = [{ role: "user", content: a.text }], ends = Date.now() + LONG; let had = tokens(a.system + a.text + JSON.stringify(l.tools)), spent = 0, looks = 0;
+    const worst = (i: number) => top(this, a.model, i, a.room, 1.25);
+    for (;;) {
+      // It's only let look when there's still enough left afterwards for it to answer.
+      const now = worst(had), may = looks < LOOKS && Date.now() < ends && spent + now + worst(had + a.room + 2000) <= l.cap;
+      let x: Awaited<ReturnType<typeof turn>>;
+      try { x = await turn(key, a, { messages, tools: l.tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.input })), ...(may ? {} : { tool_choice: { type: "none" } }), cache_control: { type: "ephemeral" } }); }
+      // What the turns before this one cost is paid, whatever happened to this one.
+      catch (e) { throw Object.assign(e as Error, { paid: spent, most: spent + now }); }
+      const n = x.usage; spent += paid(a.model, n); had = n.input_tokens + (n.cache_creation_input_tokens ?? 0) + (n.cache_read_input_tokens ?? 0) + n.output_tokens;
+      if (x.stop_reason !== "tool_use" || !may) return { cost: spent, text: x.stop_reason === "end_turn" ? wrote(x) : undefined };
+      // What it said goes back just as it came. Everything it asked for is answered together, in as many letters as there's money for.
+      messages.push({ role: "assistant", content: x.content }); const calls = (x.content as { type: string; id: string; name: string; input: Record<string, unknown> }[]).filter((c) => c.type === "tool_use");
+      const free = (l.cap - spent - worst(0)) / (worst(had) - worst(0)) * had, room = (Math.min(free, had < 1e5 ? 1e5 : free) - had) * 1.5 - 400 * calls.length - 200;
+      const back = []; for (const c of calls) { const t = looks++ < LOOKS ? await l.go(c.name, c.input) : "No more looks."; back.push({ type: "tool_result", tool_use_id: c.id, content: t.length <= room / calls.length ? t : "There's no room for that much. Ask for less, or answer." }); }
+      had += tokens(JSON.stringify(back)) + 50;
+      messages.push({ role: "user", content: [...back, ...(looks >= LOOKS ? [{ type: "text", text: "That was your last look. Give your answer now." }] : [])] });
+    }
   },
 };
 

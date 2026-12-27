@@ -375,7 +375,7 @@ swif-web ai on
 
 swif then asks each model one tiny question, to see that the key works. That costs far less than a cent. If something's wrong, such as no credit, it says what.
 
-**It worked when** it says "AI features are on" and names the company. They show up in swif straight away. To do its job, swif sends that company the code of the app it's looking at. OpenAI also gets a scrambled code for the person it's for, never a name or an email address. Anybody in your groups can turn the features off for themselves in Settings.
+**It worked when** it says "AI features are on" and names the company. They show up in swif straight away. To do its job, swif sends that company code from the app it's looking at. OpenAI also gets a scrambled code for the person it's for, never a name or an email address. Anybody in your groups can turn the features off for themselves in Settings.
 
 swif stops at $5 a month for everybody together, and $1 for each person. It sets aside the most a question could cost before it asks, so a big app with an expensive model may be turned away a little before that. To change the limits, say how many dollars:
 
@@ -389,18 +389,22 @@ Each job can use a different model. These are the ones it starts with, and what 
 | Job | Anthropic | OpenAI | Google |
 |---|---|---|---|
 | `words`: descriptions and patch notes | `claude-haiku-5-5` | `gpt-6-luna` | `gemini-3.5-flash-lite` |
-| `review`: looking for anything suspicious | `claude-haiku-5-5` | `gpt-6-luna` | `gemini-3.5-flash-lite` |
+| `review`: looking for anything suspicious | `claude-sonnet-5-6` | `gpt-6-luna` | `gemini-3.5-flash-lite` |
 | `cover`: drawing a cover | `claude-sonnet-5-6` | `gpt-6.1-terra` | `gemini-helium` |
 
-Words are short and simple, and a review reads a lot of code, which adds up. A small, cheap model is enough for both. Drawing is the hardest job, so it gets a bigger one. We picked the ones from OpenAI and Google by their prices and what the companies say about them.
+Words are short and simple, so a small, cheap model is enough. Drawing is the hardest job, so it gets a bigger one.
+
+For a review, swif first searches all of the app's code itself. The AI starts with every place that does something that matters, like sending things somewhere or asking for a password. If there are more than fit, the review says so. With Anthropic it can also search and read the rest of the code before it answers. On the apps we made up to test this, `claude-sonnet-5-6` missed less than `claude-haiku-5-5`, for about 5 cents a review of a big app instead of less than one. With OpenAI and Google it answers from what it starts with. We haven't tested reviews with those two, and picked their models by price and what the companies say about them.
 
 A review is a second pair of eyes, not a lock. It can miss things, and when it can't run, because the company is down or the month's dollars are used up, updates go out without it. To see everything first yourself, set people in your group to "Ask to share".
 
-For a closer look in reviews, use the bigger one there too. It costs more for the same work: about 20 times as much with Anthropic, 10 times with OpenAI, and 3 to 6 times with Google. To change one:
+You can pick another model for any job. A bigger one costs more for the same work. To have cheaper reviews with Anthropic, for example:
 
 ```bash
-swif-web ai review claude-sonnet-5-6
+swif-web ai review claude-haiku-5-5
 ```
+
+If you turned AI on before reviews worked this way, yours still uses the model it had. With Anthropic, `swif-web ai review claude-sonnet-5-6` changes it.
 
 To change companies, run `swif-web ai on` again with the new key. Your limits stay, and it starts with that company's models.
 
