@@ -10,6 +10,8 @@
   let taken = $state(false), lost = $state(false);
   const all = $derived(groupsSaid(store.groups).replace(/^Your/, "your"));
   const to = (sel: string) => setTimeout(() => document.querySelector<HTMLElement>(sel)?.focus());
+  // Opened from something that said to add an email, so that's where they start.
+  if (!had && store.sheet?.kind === "me" && store.sheet.mail) to("#my-email");
   const mailBad = () => (!mail.trim() ? "Add your email first." : !/^\S+@\S+\.\S+$/.test(mail.trim()) ? "That doesn't look like an email." : "");
   async function save(e: SubmitEvent) {
     e.preventDefault();

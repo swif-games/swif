@@ -30,6 +30,7 @@
   let sign = $state(store.sheet?.kind === "me" && !!store.sheet.sign), moving = $state<Moving | null>(null);
   const kept = () => { if (store.sheet?.kind === "me" && store.sheet.mail) store.sheet = null; };
   const show = (tab: Tab) => { facing = null; sign = false; store.sheet = { kind: "me", tab }; };
+  const toMail = () => { sure = false; const n = document.querySelector<HTMLElement>("#my-email"); n?.scrollIntoView({ block: "center", behavior: "smooth" }); n?.focus({ preventScroll: true }); };
   const show1 = (n: HTMLElement) => { n.closest(".line")?.scrollIntoView({ block: "end", behavior: "smooth" }); };
 </script>
 
@@ -47,7 +48,7 @@
   <section aria-label="Notifications"><div class="line"><div><b>Notifications</b><p>{store.alerts === "no" ? desktop && os === "Mac" ? "The Mac app can't show them yet. swif in your browser can." : "Your browser is blocking them. Allow notifications for this site in its settings, then reload." : "When a friend shares something, leaves you feedback or needs an answer. Only while swif is open."}</p></div>{#if store.alerts !== "no"}<button class="switch" role="switch" aria-checked={store.alerts === "on"} aria-label="Notifications" onclick={() => store.setAlerts(store.alerts !== "on")}><i></i></button>{/if}</div></section>
   <section aria-label="Signed in"><h4>Signed in</h4>
   {#if store.email}<div class="line"><div><b>Email and password</b><p>{store.email}</p></div><button class="btn sm quiet" aria-expanded={change} onclick={() => (change = !change)}>{change ? "Cancel" : "Change"}</button></div>{#if change}<EmailForm done={() => (change = false)} />{/if}{/if}
-  <div class="line"><div><b>{desktop ? "This computer" : "This browser"}</b>{#if sure}<p role="alert" use:show1>You couldn't get back in without an email. Add one above first.</p>{/if}</div><button class="btn sm quiet" onclick={() => (store.nomail && !sure ? (sure = true) : store.signOut())}>{sure ? "Sign out anyway" : "Sign out"}</button></div>
+  <div class="line"><div><b>{desktop ? "This computer" : "This browser"}</b>{#if sure}<p role="alert" use:show1>You couldn't get back in without an email. <button class="link add" onclick={toMail}>Add your email first</button></p>{/if}</div><button class="btn sm quiet" onclick={() => (store.nomail && !sure ? (sure = true) : store.signOut())}>{sure ? "Sign out anyway" : "Sign out"}</button></div>
   <div class="line"><div><b>Everywhere else</b><p>Other browsers and computers you've used.</p></div><button class="btn sm quiet" onclick={() => store.do("me.out", {}, "Signed out everywhere but here")}>Sign out</button></div>
   {#if store.agents}<div class="line"><div><b>Your AI</b><p>It can share things and send updates as you.</p></div><button class="btn sm quiet" aria-label="Sign out your AI" onclick={() => store.do("me.out", { kind: "agent" }, "Your AI is signed out. It asks you to sign in next time")}>Sign out</button></div>{/if}
   {#if store.hub !== null && store.groups.length}<div class="line"><div><b>GitHub</b><p role="status">{!store.hub ? "Bring in a project, and it updates when you push." : cut ? `${hubbed.length ? `${join(hubbed)} ${hubbed.length > 1 ? "stay" : "stays"} as ${hubbed.length > 1 ? "they are" : "it is"}, but pushing won't update ${hubbed.length > 1 ? "them" : "it"}.` : "swif won't be able to read your projects any more."}` : `Connected as ${store.hub}. swif can read the projects you chose, and can't change them.`}</p></div>{#if !store.hub}<button class="btn sm quiet" onclick={() => store.openHub()}>Connect</button>{:else if cut}<button class="btn sm quiet danger" onclick={() => { cut = false; void store.cutHub(); }}>Disconnect</button><button class="link" onclick={() => (cut = false)}>Keep it</button>{:else}<button class="btn sm quiet" aria-label="Disconnect GitHub" onclick={() => (cut = true)}>Disconnect</button>{/if}</div>{/if}
@@ -83,6 +84,7 @@
 </Tabs>{/if}
 
 <style>
+  .add { min-height: 0; color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   h3:focus { outline: none; }
   h3 { font: 400 34px/1.1 var(--head); color: var(--cream); padding-right: 40px; } h4 { margin: 0; font: 600 15px/1.4 var(--body); color: var(--text-2); }
   .me { gap: 20px; } .me form { flex: 1; }

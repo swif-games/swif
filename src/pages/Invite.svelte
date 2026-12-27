@@ -11,7 +11,7 @@
   import Lost from "../parts/Lost.svelte";
   import Plain from "../parts/Plain.svelte";
   import ThisYou from "../parts/ThisYou.svelte";
-  import { get, post } from "../lib/api";
+  import { get, No, post } from "../lib/api";
   import { people } from "../lib/data";
   import { fit } from "../lib/fit";
   import { setPeople } from "../lib/people.svelte";
@@ -35,6 +35,8 @@
   /** The app goes first for somebody who has it, as far as anybody can tell. */
   let step = $state<Step>(app && (l.known?.app || opened()) ? "app" : here), lost = $state(false);
   let name = $state(l.name ?? ""), mail = $state(""), pass = $state(""), bad = $state(""), told = $state(""), busy = $state(false);
+  /** The name they gave is somebody's here already, which is often their own from another browser. `sent` is once the app has opened their browser. */
+  let taken = $state(false), was = $state(false), sent = $state(false);
   let box = $state<HTMLElement>(), head = $state<HTMLElement>(), cols = $state<HTMLElement>(), top = $state(18), first = 0;
   /** The logo stays at the top, and the rest sits in the middle of what's under it, going by the step it opened on. Later steps only grow downwards, so nothing above them moves. */
   $effect(() => {
@@ -49,7 +51,7 @@
     look(); void document.fonts.ready.then(look); addEventListener("resize", look); return () => removeEventListener("resize", look);
   });
   /** Only what's below the group changes, and the keyboard goes to the first thing in it. */
-  async function to(s: Step) { step = s; lost = false; opening.clear(); bad = pass = ""; await tick(); box?.querySelector<HTMLElement>("input:not([hidden]), button")?.focus({ preventScroll: true }); }
+  async function to(s: Step) { step = s; lost = taken = was = sent = false; opening.clear(); bad = pass = ""; await tick(); box?.querySelector<HTMLElement>("input:not([hidden]), button")?.focus({ preventScroll: true }); }
   function notMe() { forgetYou(); you = undefined; void to("ask"); }
   const opening = new Opening();
   const small = innerWidth <= 640;
@@ -63,9 +65,13 @@
     if (step === "new" && !name.trim()) return void (bad = "Add your name first.");
     busy = true;
     // Only "I'm new here" can make somebody new.
-    try { await store.join(step === "new" ? name : "", step === "new"); } catch (x) { bad = (x as Error).message; }
+    try { await store.join(step === "new" ? name : "", step === "new"); } catch (x) { bad = (x as Error).message; taken = x instanceof No && x.status === 409; }
     busy = false;
   }
+  /** The app has no way of knowing who's in their browser, so it goes there to ask. */
+  function viaBrowser() { sent = true; store.viaBrowser(); }
+  /** It proves nothing by itself: they still have to sign in, or be signed in to their browser. */
+  async function thatsMe() { if (desktop) return viaBrowser(); await to("mine"); was = true; }
   async function signIn(e: SubmitEvent) {
     e.preventDefault(); if (lost) return;
     const email = step === "you" ? you!.email : mail;
@@ -93,13 +99,13 @@
   async function fix() { store.home(); await store.load(); store.sheet = { kind: "me", sign: true }; }
   let mine = $state(false);
   const wasMe = () => (l.known?.just ? void fix() : l.as ? (mine = true) : signInPage());
-  async function askBack() { try { await post("askabout", { code: store.code, lost: true }); told = `${by}'s been asked for a link that signs you back in as ${l.as}. Open it here, then sign in to your account.`; } catch (x) { told = (x as Error).message; } }
+  async function askBack() { try { await post("askabout", { code: store.code, lost: true }); told = `${by}'s been asked for a link that signs you back in as ${l.as}. Open it here, then add your email, or sign in to the account you had.`; } catch (x) { told = (x as Error).message; } }
 </script>
 
 {#if l.link === "old"}
   <Plain head="This link has run out" body={told || "Links work for seven days."}>{#if !told}<button class="btn lg" onclick={() => ask(false)}>Ask {by} for a new one</button>{:else}{@render on()}{/if}</Plain>
 {:else if l.link === "used" && mine}
-  <Plain head="You joined as {l.as}" body={told || "Open swif in the browser where you did that, and choose “Sign in to it” in Settings. It puts everything in the account you already had."}>{#if !told}<button class="btn lg" onclick={askBack}>I can't open it there. Ask {by}</button><button class="link" onclick={signInPage}>Sign in</button>{:else}{@render on()}{/if}</Plain>
+  <Plain head="You joined as {l.as}" body={told || (desktop ? "If you did that in your browser, it can sign you in here." : "Open swif in the browser where you did that, and add your email in Settings. If you already had an account, choose “Sign in to it” there instead.")}>{#if !told}{#if desktop}{@render browser("btn lg")}{/if}<button class={["btn", desktop ? "quiet" : "lg"]} onclick={askBack}>I can't open it there. Ask {by}</button><button class="link" onclick={signInPage}>Sign in</button>{:else}{@render on()}{/if}</Plain>
 {:else if l.link === "used"}
   <Plain head="This link has been used" body={told || "Each one lets one person in."}>{#if !told}<button class="btn lg" onclick={wasMe}>That was me</button><button class="link" onclick={() => ask(true)}>It wasn't me. Tell {by}</button>{:else}{@render on()}{/if}</Plain>
 {:else if l.link === "off"}
@@ -125,18 +131,20 @@
           <button class="btn lg" disabled={busy} onclick={() => join()}>{joins}</button>
           <p class="soft">It's where they share the games and apps they make. Free, with nothing to install. They'll see your name and when you're online.</p>{#if app}{@render into("link")}{/if}
           {@render nothing("Join from here instead.")}
-        {:else if step === "new"}<form onsubmit={join} novalidate><label class="ask" for="invite-name">Your name</label><input id="invite-name" class="field" maxlength="24" autocomplete="off" bind:value={name} oninput={() => (bad = "")} />
+        {:else if step === "new"}<form onsubmit={join} novalidate><label class="ask" for="invite-name">Your name</label><input id="invite-name" class="field" maxlength="24" autocomplete="off" bind:value={name} oninput={() => { bad = ""; taken = sent = false; }} />
           {#if bad}<p class="err" role="alert">{bad}</p>{:else if name.trim() && l.name && name.trim().toLowerCase() !== l.name.toLowerCase()}<p class="soft made">This link was made for {l.name}. {by} will see that you used it.</p>{/if}
-          <button class="btn lg" disabled={busy}>{joins}</button><button type="button" class="link" onclick={() => to("mine")}>I have an account on {address}</button><p class="soft">They'll see your name and when you're online.</p></form>
+          {#if taken}<button type="button" class="btn lg" onclick={thatsMe}>That's me</button>{/if}<button class={["btn lg", taken && "quiet other"]} disabled={busy}>{joins}</button>{#if sent}{@render gone()}{:else}<button type="button" class="link" onclick={() => to("mine")}>I have an account on {address}</button><p class="soft">They'll see your name and when you're online.</p>{/if}</form>
+        {:else if step === "ask" && desktop}<p class="ask" id="before">Already joined in your browser?</p>{@render browser("btn lg")}<button class="btn lg quiet other" onclick={() => to("new")}>I'm new here</button>
+          {#if sent}{@render gone()}{:else}<button class="link" onclick={() => to("mine")}>Sign in with your email</button>{/if}
         {:else if step === "ask"}<p class="ask" id="before">Have an account on {address}?</p><button class="btn lg" onclick={() => to("new")}>I'm new here</button>{#if app}{@render into("btn lg quiet other")}<button class="link" onclick={() => to("mine")}>Yes, sign in</button>{:else}<button class="btn lg quiet other" onclick={() => to("mine")}>Yes, sign in</button>{/if}
           {#if opening.how === "nothing"}{@render nothing("Pick one of the others instead.")}{:else}<p class="soft">It's where they share the games and apps they make. Free, with nothing to install.</p>{/if}
-        {:else}<form onsubmit={signIn} novalidate>
+        {:else}<form onsubmit={signIn} novalidate>{#if was}<p class="soft made">Joined with just a name? Open swif in the browser where you did. It's still signed in there.</p>{/if}
           {#if step === "you" && you}<ThisYou {you} />{:else}<input id="join-email" class="field" type="email" autocomplete="username" placeholder="you@example.com" aria-label="Your email" bind:value={mail} oninput={() => (bad = "")} />{/if}
           {#if lost}{#if bad}<p class="err" role="alert">{bad}</p>{/if}<Lost mail={step === "you" && you ? you.email : mail} no={(t) => (bad = t)} /><button type="button" class="link" onclick={() => to(step)}>Back</button>
           {:else}<input id="join-pass" class="field" type="password" autocomplete="current-password" placeholder="Password" aria-label="Your password" bind:value={pass} oninput={() => (bad = "")} />
           {#if bad}<p class="err" role="alert">{bad}</p>{/if}
           <button class="btn lg" disabled={busy}>Sign in and join</button>
-          {#if app}{@render into("btn lg quiet")}{@render nothing("Sign in above instead.")}{/if}
+          {#if app}{@render into("btn lg quiet")}{@render nothing("Sign in above instead.")}{:else if desktop}{@render browser("btn lg quiet other")}{#if sent}{@render gone()}{/if}{/if}
           <p class="ends">{#if step === "you"}<button type="button" class="link" onclick={notMe}>That's not me</button>{:else}<button type="button" class="link" onclick={() => to("new")}>I'm new here</button>{/if}<button type="button" class="link" onclick={() => { lost = true; bad = ""; opening.clear(); }}>I can't get in</button></p>{/if}</form>{/if}
         </div>
       </div>
@@ -149,6 +157,8 @@
 </div>
 {/if}
 
+{#snippet browser(as: string)}<button type="button" class={as} onclick={viaBrowser}>Sign in with your browser</button>{/snippet}
+{#snippet gone()}<p class="soft made told" role="status">Finish in your browser. It brings you back here.</p>{/snippet}
 {#snippet into(as: string)}<a class={as} href={inApp("join", store.code)} onclick={() => { bad = ""; opening.go(); }}>Open in swif for {os}</a>{/snippet}
 {#snippet nothing(then: string)}{#if opening.how === "nothing"}<p class="soft made told" role="status">Nothing opened? It isn't on this computer. {then}</p>{/if}{/snippet}
 {#snippet on()}<button class="btn lg" onclick={onward}>Go to swif</button>{/snippet}
@@ -168,7 +178,7 @@
   .step { width: 320px; max-width: 100%; margin-top: 12px; } .step, form { display: grid; align-content: start; gap: 10px; }
   .step .btn { width: 100%; } .step .btn.quiet { background: rgba(5, 8, 14, 0.5); } .step .other { box-shadow: 0 0 0 1px rgba(246, 241, 217, 0.5) inset; } form .field { background: rgba(5, 8, 14, 0.7); }
   .ask { font-size: 16px; font-weight: 600; text-align: left; overflow-wrap: anywhere; text-wrap: balance; } form .link { overflow-wrap: anywhere; } p.ask { margin-bottom: 4px; } .one p.ask { text-align: center; }
-  .step .link { text-decoration: none; justify-self: start; color: var(--text); } .one .step .link { justify-self: center; } .step .soft { margin-top: 8px; max-width: none; text-wrap: balance; } .step :is(.link + .soft, .made) { margin-top: 0; } .step .told { color: var(--text); }
+  .step .link { text-decoration: none; justify-self: start; color: var(--text); } .one .step .link { justify-self: center; } .step .soft { margin-top: 8px; max-width: none; text-wrap: balance; } .step :is(.link + .soft, .made) { margin-top: 0; } .step .told { color: var(--text); } .step .err { text-wrap: balance; }
   .ends { display: flex; justify-content: space-between; padding: 0 4px; } .step :global(.you) { justify-content: flex-start; } .one .step :global(.you) { justify-content: center; }
   .in { display: flex; align-items: center; gap: 11px; color: var(--text-2); font-size: 16px; }
   .as { display: flex; align-items: center; gap: 12px; font-size: 16px; } .one .as { justify-content: center; } .as span { font-weight: 600; }

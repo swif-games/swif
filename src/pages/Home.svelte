@@ -1,6 +1,6 @@
 <script lang="ts">
   import { people } from "../lib/data";
-  import { appFile, names, os, store } from "../lib/store.svelte";
+  import { appFile, desktop, names, os, store } from "../lib/store.svelte";
   import type { Tell } from "../lib/tell";
   import { join } from "../lib/files";
   import AppIcon from "../parts/AppIcon.svelte";
@@ -118,7 +118,7 @@
 
 <svelte:window bind:innerWidth={wide} />
 <h1 class="quietly">{store.groupName}</h1>
-{#if store.joined && store.nomail}<section class="need yours" aria-label="Your account"><Avatar who={store.me} size={22} /><span>You joined as {people[store.me].name}. Already have an account?</span><button onclick={() => (store.sheet = { kind: "me", sign: true })}><b>Sign in to it</b></button><button class="shut" aria-label="Close" onclick={() => (store.joined = false)}><Icon name="x" size={16} /></button></section>{/if}
+{#if store.joined && store.nomail}<section class="need yours" aria-label="Your account"><Avatar who={store.me} size={22} /><span class="in">You're in as {people[store.me].name}. {#if os && !desktop}The swif app can sign in from this browser. To use swif anywhere else, add your email.{:else}To use swif anywhere else, add your email.{/if}</span><button onclick={() => (store.sheet = { kind: "me", mail: true })}><b>Add your email</b></button><button onclick={() => (store.sheet = { kind: "me", sign: true })}><b>I have an account</b></button><button class="shut" aria-label="Close" onclick={() => (store.joined = false)}><Icon name="x" size={16} /></button></section>{/if}
 {#if notices.length}
   <section class={["need", more && "all"]} aria-label="Needs you">
     {#if needs > 1}<h2>{needs} things need you</h2>{/if}
@@ -220,7 +220,8 @@
   .need button { display: flex; align-items: center; gap: 9px; min-width: 0; height: 40px; white-space: nowrap; color: var(--text-2); transition: color 0.2s; } .need button:hover { color: var(--cream); }
   .need span { overflow: hidden; text-overflow: ellipsis; } .need .px { flex: none; } .need b { flex: none; margin-left: 8px; font-weight: 600; color: var(--cream); }
   .yours { gap: 0; } .yours span { margin-left: 11px; color: var(--text); } .yours button { flex: none; } .yours b { margin-left: 14px; } .yours .shut { justify-content: center; width: 40px; margin: 0 -12px 0 auto; }
-  @media (max-width: 640px) { .yours { padding-block: 6px; } .yours span { white-space: normal; } }
+  /* Where it won't fit on one line, the buttons go under what it says. */
+  @media (max-width: 1240px) { .yours { flex-wrap: wrap; padding-block: 10px 4px; } .yours .in { flex: 1 1 calc(100% - 78px); white-space: normal; } .yours .shut { order: 1; margin-left: 4px; } .yours button:not(.shut) { order: 2; } .yours .in + button { margin-left: 33px; } .yours .in + button b { margin-left: 0; } }
   .need .rest { flex: none; margin-left: auto; color: var(--text); }
   .all { flex-wrap: wrap; padding-block: 4px; } .all button { height: 32px; }
   .news { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; border-bottom: 1px solid var(--line); font-family: var(--body); color: var(--text-2); }

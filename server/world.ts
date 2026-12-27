@@ -186,7 +186,8 @@ export function useLink(code: string, name: unknown, known?: Who): { user: Who; 
     const g = x.g!, n = known ? user(known)!.name : clean(name, 24);
     if (!n) nope("Add your name first.");
     const same = g.members.find((w) => user(w)?.name.toLowerCase() === n.toLowerCase());
-    if (same) nope(`There's already a ${user(same)!.name} here. ${known ? "Change your name in Settings first." : "Add a last initial, or sign in if that's you."}`);
+    // Told apart by the 409, so the page can offer "That's me".
+    if (same) nope(`There's already a ${user(same)!.name} here. ${known ? "Change your name in Settings first." : "Not you? Add a last initial."}`, known ? 400 : 409);
     if (g.members.length >= groupSize) nope("This group is full.");
     const w = known ?? newUser(n, true);
     join(g.id, w);

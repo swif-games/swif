@@ -624,7 +624,15 @@ class Store {
   async aiSwitch(on: boolean) { if (this.ai) this.ai.on = on; await this.do("me.ai", { on }); }
 
   /** From the app: your browser may already be signed in, and passes that back. */
-  viaBrowser() { window.open(`${location.origin}/desktop`, "_blank"); }
+  viaBrowser() { try { if (this.screen === "invite") sessionStorage.setItem("invite", location.pathname); else sessionStorage.removeItem("invite"); } catch {} window.open(`${location.origin}/desktop`, "_blank"); }
+  /** Where to go once the browser has signed them in: back to the invite they'd opened, unless they're in that group already. */
+  async afterBrowser() {
+    let at = ""; try { at = sessionStorage.getItem("invite") ?? ""; sessionStorage.removeItem("invite"); } catch {}
+    const code = /^\/[jg]\/([a-z0-9]+)$/.exec(at)?.[1]; if (!code) return "/";
+    const x = await get<Link>(`link/${code}`).catch(() => undefined);
+    if (x?.link === "in" && x.group) { try { localStorage.setItem("group", x.group.id); } catch {} return x.thing ? `/a/${x.thing}` : "/"; }
+    return x?.link === "ok" ? at : "/";
+  }
 
   // ---- GitHub
   openHub(of?: string) { if (of) this.openShare(of); this.sheet = { kind: "github" }; }

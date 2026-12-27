@@ -11,7 +11,7 @@
   onMount(async () => { try { who = await post<For>("signin/who", { code: store.code }); if (!store.me) setPeople({ [who.id]: { ...who, online: false, doing: "" } }); } catch (e) { bad = (e as Error).message; } });
   async function yes() {
     busy = true;
-    try { await post("signin/link", { code: store.code }); location.replace("/"); } catch (e) { bad = (e as Error).message; busy = false; }
+    try { await post("signin/link", { code: store.code }); location.replace(await store.afterBrowser()); } catch (e) { bad = (e as Error).message; busy = false; }
   }
   async function choose(e: SubmitEvent) {
     e.preventDefault(); oops = pass.length < 8 ? "Make it at least 8 characters." : ""; if (oops) return;
