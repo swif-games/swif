@@ -143,7 +143,7 @@ export function nice(raw: string): string {
 }
 export const bytes = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 const dir = (p: string) => p.split("/").slice(0, -1).join("/");
-type Said = { name?: string; suits?: string; uses?: Record<string, string>; connects?: string[]; kind?: string; server?: string; jobs?: unknown[]; secrets?: string[]; files?: unknown; leave?: unknown };
+type Said = { name?: string; suits?: string; uses?: Record<string, string>; connects?: string[]; kind?: string; server?: string; jobs?: unknown[]; secrets?: string[]; files?: unknown; leave?: unknown; version?: unknown };
 const startOf = /^(?:cross-env\s+)?(?:NODE_ENV=\w+\s+)?node\s+(?:--[\w=-]+\s+)*([\w./-]+\.[mc]?[jt]s)$/;
 const serves = /\.listen\(|\bserve\(|createServer\(|Flask\(|FastAPI\(|HTTPServer\(|uvicorn\.run|Bottle\(/;
 const DAY: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
@@ -300,12 +300,16 @@ function read(raw: Files, o: From, keep: Keep): Draft {
   if (files.size > 1) d.found = `${o.folder ?? "A folder"}, ${went} file${went === 1 ? "" : "s"}, ${bytes(weight)}`;
   const version = String(JSON.parse(safeJson(pkg)).version ?? "").match(/^\d+(\.\d+){1,2}$/)?.[0];
   if (version && version !== "0.0.0" && version !== "1.0.0") d.version = version;
+  // The one in swif.json is there on purpose, so it counts whatever it is, as long as it's a number.
+  const says_ = own.version === undefined || own.version === null || own.version === "" ? undefined : clean(String(own.version), 24), num = says_?.match(/^v?(\d{1,5}(?:\.\d{1,5}){0,2})$/i)?.[1];
+  if (num) { d.version = num; d.numbered = true; }
   d.what = own.kind || d.back ? (d.kind === "Game" ? "A web game" : "A web app") + (d.back ? " with a server part" : "") : d.kind === "Game" ? "It looks like a web game" : "It looks like a web app";
   d.checks = [
     { id: "what", label: "Work out what it is", state: "ok", result: d.what },
     keyCheck(d.leaks, d.inside, !!d.guess),
     { id: "run", label: "Look for missing files", state: (gone.length && !d.back) || (part && !box) ? "warn" : "ok", result: part && !box ? `swif can't run its server part, ${part}, yet, so parts of it won't work` : gone.length && !d.back ? `${list(gone)} ${gone.length > 1 ? "aren't" : "isn't"} in it, so parts of it won't work` : left.length ? MAYBE : "None found" },
   ];
+  if (says_ && !num) d.checks.push({ id: "number", label: "Read its version number", state: "warn", result: `swif.json says it's version ${says_}, but swif only takes numbers, like 0.4 or 0.4.2, so it counts by itself` });
   d.checks.push(...sifted(d));
   return d;
 }

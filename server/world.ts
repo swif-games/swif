@@ -308,7 +308,7 @@ export const roomFor = (id: string) => { const a = one<AppRow>("select * from ap
 // ---- Putting things out
 export type Check = { id: string; label: string; state: "ok" | "warn" | "bad" | "skip"; /** For a review: the files it was about, as `readIn` has them. */ of?: string; result?: string; /** How many files it's about. */ n?: number };
 export type Draft = {
-  id: string; group: string; from: "link" | "agent" | "github"; name: string; kind: Kind; suits?: Suits; found: string; what: string; note: string; version?: string;
+  id: string; group: string; from: "link" | "agent" | "github"; name: string; kind: Kind; suits?: Suits; found: string; what: string; note: string; version?: string; /** It says so in swif.json, so it's on purpose. */ numbered?: boolean;
   set?: string; host: Host; hosts: string[]; caps: Cap[]; back?: Back; saves: boolean; together: boolean; checks: Check[]; tip?: string; stop?: boolean; /** It has to be built before there's anything to look at. */ build?: boolean; leaks: string[]; /** The ones only its server part has, which friends can't read. */ inside?: string[]; /** What stayed behind, by name. */ left?: string[]; /** What the page doesn't lead to, and only goes along because swif.json says so. */ only?: string[]; /** Pictures, pages and code it doesn't lead to either. */ loose?: string[]; /** What swif.json lists that says nothing. */ wide?: string[]; /** The folder its page is in. */ root?: string;
   /** Nothing in `leaks` is surely a password, so its maker can say these aren't. */ guess?: string[]; /** The ones that aren't. */ okay?: string[]; /** What its maker left out, now or before. One that swif.json asked for has = in front. */ out?: string[]; /** The ones that were in it again this time, and stayed out. */ chose?: string[]; /** What swif.json says to leave out. These are in `left` too. */ leave?: string[];
   /** How it was before anything was left out. */ undo?: { set: string; back?: { set: string }; only?: string[]; loose?: string[]; left?: string[]; out?: string[] }; /** When its maker threw it away. */ dropped?: number;
@@ -340,12 +340,13 @@ export function putDraft(w: Who, d: Draft, project?: string | null) {
 /** Yours, sent by your agent and waiting for you. */
 export const waitingDrafts = (w: Who): Draft[] => all<{ id: string; doc: string }>("select id, doc from drafts where user = ? order by made desc", w).map((d) => ({ ...JSON.parse(d.doc), id: d.id }) as Draft).filter((d) => d.from === "agent" && !d.app && !d.dropped);
 const newer = (a: string, b: string) => { const x = a.split("."), y = b.split("."); for (let k = 0; k < 3; k++) if (+(x[k] ?? 0) !== +(y[k] ?? 0)) return +(x[k] ?? 0) > +(y[k] ?? 0); return false; };
-const vOf = (i: Item, want?: string) => { const v = want && newer(want, i.versions[0].v) ? want : r.nextV(i.versions[0].v); return i.versions.some((x) => x.v === v) ? r.nextV(v) : v; };
-/** One number for all of them, past everything any of them has had. */
-const vFor = (list: Item[], want?: string) => { const top = list.map((i) => i.versions[0].v).reduce((a, b) => (newer(b, a) ? b : a)); return want && newer(want, top) ? want : r.nextV(top); };
+/** Whether none of them has had this number. 0.4 and 0.4.0 are the same one. */
+const unused = (list: Item[], v: string) => !list.some((i) => i.versions.some((x) => !newer(x.v, v) && !newer(v, x.v)));
+/** One number for all of them. The one in swif.json counts if it's new to them, even when it's lower. One from package.json has to be higher. Otherwise it's the next one after the newest. */
+const vFor = (list: Item[], want?: string, numbered = false) => { const top = list.map((i) => i.versions[0].v).reduce((a, b) => (newer(b, a) ? b : a)); if (want && unused(list, want) && (numbered || newer(want, top))) return want; let v = r.nextV(top); while (!unused(list, v)) v = r.nextV(v); return v; };
 /** One more version, and who gets it when. */
 export function addVersion(i: Item, g: Group, b: Build, o: { notes: string; via?: string; v?: string; few?: Who[] | null; hold?: string; review?: string }) {
-  const v = vOf(i, o.v), was = r.ver(i), friends = r.shared(i, g), asking = r.asksIn(i, g);
+  const v = vFor([i], o.v, true), was = r.ver(i), friends = r.shared(i, g), asking = r.asksIn(i, g);
   const more = [...new Set(friends.flatMap((w) => r.extra(b, r.buildAt(i, r.verOf(i, w)))))], wary = friends.filter((w) => r.extra(b, r.buildAt(i, r.verOf(i, w))).length);
   const live = i.versions.find((x) => x.v === was);
   if (live) { takeSnap(i.id, live.v); live.snap = true; if (live.build.back) box.snap(i.id, live.v); }
@@ -394,7 +395,7 @@ function sendDraft(me: Who, a: Args) {
   const notes = short(a.note ?? d.note, old || like ? NOTE : 140), project = one<{ project: string | null }>("select project from drafts where id = ?", d.id)?.project ?? null;
   let id: string;
   if (old) {
-    addVersion(old, g, buildFrom(d), { notes, via: d.via, v: vFor(family(old).map((x) => x.i), d.version), review: reviewed(d), few: Array.isArray(a.first) ? a.first.map(String) : null });
+    addVersion(old, g, buildFrom(d), { notes, via: d.via, v: vFor(family(old).map((x) => x.i), d.version, d.numbered), review: reviewed(d), few: Array.isArray(a.first) ? a.first.map(String) : null });
     if (d.saves && old.together === undefined) old.together = d.together;
     if (d.git) old.git = d.git;
     suit(old, d); recall(old, d);
@@ -417,7 +418,7 @@ function sendDraft(me: Who, a: Args) {
     run("insert into apps values (?, ?, ?, ?, ?, null)", id, g.id, `${slug(name, 40)}-${token(5)}.${apps}`, project, JSON.stringify(it));
     if (like) {
       // The same thing as one they have in another group: what it is stays as it was, and everybody gets this version.
-      const all_ = family(like), now_ = r.buildAt(like, r.ver(like)), same = twin(b, now_), v = same ? r.ver(like) : vFor(all_.map((x) => x.i), d.version), kin = like.kin ?? like.id;
+      const all_ = family(like), now_ = r.buildAt(like, r.ver(like)), same = twin(b, now_), v = same ? r.ver(like) : vFor(all_.map((x) => x.i), d.version, d.numbered), kin = like.kin ?? like.id;
       for (const x of all_) {
         x.i.kin = kin; dropWaiting(x.i);
         if (!same) addVersion(x.i, x.g, b, { notes, via: d.via, v, review: reviewed(d) });
@@ -488,7 +489,7 @@ export function pushed(me: Who, id: string, d: Draft) {
   const { i, g } = mine(id, me), b = buildFrom(d), also = others(i);
   let hold = "";
   for (const x of [{ i, g }, ...also]) if (x.i.versions[0].hold) { x.i.versions.shift(); if (x.i.now === x.i.versions[0].v) x.i.now = undefined; }
-  const v = vFor([i, ...also.map((x) => x.i)], d.version);
+  const v = vFor([i, ...also.map((x) => x.i)], d.version, d.numbered), last = i.versions[0].v;
   for (const x of [{ i, g }, ...also]) {
     const news = r.extra(b, r.buildAt(x.i, r.ver(x.i)));
     // A file nothing in it names could be anybody's, so its maker looks the first time one goes along.
@@ -498,7 +499,10 @@ export function pushed(me: Who, id: string, d: Draft) {
     if (hold) { if (d.flaw) x.i.versions[0].flaw = d.flaw; if (adds.length) Object.assign(x.i.versions[0], { adds: adds.slice(0, 2000), odd: { root: d.root, named: adds.filter((p) => d.only?.includes(p)) } }); if (d.guess) x.i.versions[0].guess = d.guess; }
     suit(x.i, d); save(x.i); told(x.g.id);
   }
-  return { v: i.versions[0].v, state: i.versions[0].hold ? "held" : i.versions[0].asking ? "asking" : "out", why: i.versions[0].hold, also: also.filter((x) => !x.i.versions[0].hold && !x.i.versions[0].asking).map((x) => x.g.name) };
+  return { v: i.versions[0].v, state: i.versions[0].hold ? "held" : i.versions[0].asking ? "asking" : "out", why: i.versions[0].hold,
+    /** What to say about its number, when it isn't the one in swif.json or looks like a mistake. */
+    number: !d.numbered ? "" : v !== d.version ? `swif.json says version ${d.version}, which it already had, so this one is ${v}. Put "version": "${v}" in swif.json now, and raise it before every push` : newer(last, v) ? `this one is ${v}, and the one before it was ${last}. If that's a mistake, fix "version" in swif.json and push again` : "",
+    also: also.filter((x) => !x.i.versions[0].hold && !x.i.versions[0].asking).map((x) => x.g.name) };
 }
 function useVersion(me: Who, id: string, v: string, o: { quiet?: boolean } = {}) {
   const { i, g } = canSee(id, me), at = i.versions.find((x) => x.v === v) ?? nope("That version isn't here any more.");
