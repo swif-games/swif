@@ -16,7 +16,7 @@ import * as back from "./back.ts";
 import * as two from "./fold.ts";
 import { groupUsage, usage } from "./usage.ts";
 import { isPart, keepArt, type Art } from "./art.ts";
-import { cardAhead, cardPath, drawCard, invited, kindOf as picture } from "./cards.ts";
+import { cardAhead, cardPath, drawCard, drawNight, invited, nightCard, kindOf as picture } from "./cards.ts";
 import type { Socket } from "node:net";
 import * as hub from "./hub.ts";
 import * as post from "./post.ts";
@@ -125,6 +125,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 function card(path: string): [string, string, string] {
   const code = /^\/[jg]\/([a-z0-9]{8,64})$/.exec(path)?.[1];
   if (code) { const x = invited(code), pic = cardPath(code) ?? "/cards/site.png"; return !x ? ["swif", "This link isn't working.", "/cards/broken.png"] : x.app ? [`${x.by} invited you to ${x.app.kind === "Game" ? "play" : "try"} ${x.app.name}`, `It's in ${x.group}, where friends share the games and apps they make. Join free and ${x.app.kind === "Game" ? "play" : "use it"} in your browser.`, pic] : [`Join ${x.group} on swif`, `${x.by} invited you to a private library of games and apps. Free, nothing to install.`, pic]; }
+  const night = /^\/night\/([a-z0-9]{8,64})$/.exec(path)?.[1], asks = night && nightCard(night); if (asks) return asks;
   if (path === "/download") return [`swif for ${installer().length === 1 ? installer()[0] : "your computer"}`, "The library of games and apps you and your friends make, in its own window. swif works in your browser too.", "/cards/site.png"];
   return path.startsWith("/a/") ? ["For friends only", "If you're in the group, sign in to swif to open it.", "/cards/address.png"] : ["swif: software with friends", "A private library for the apps and games you and your friends make.", "/cards/site.png"];
 }
@@ -148,8 +149,8 @@ async function swif(q: IncomingMessage, res: Res, url: URL) {
   if (!path.startsWith("/api/")) {
     if (!get) return json(res, { error: "No." }, 405);
     if (path === "/swif.mjs") { res.writeHead(200, { "content-type": types[".mjs"], "cache-control": "no-cache" }); return void res.end(readFileSync(resolve(import.meta.dirname, "swif.mjs"), "utf8").replace(/^import .*"\.\/sift\.js";$/m, () => sieve).replace("__SITE__", site.origin).replace("__LINKS__", links)); }
-    const card = /^\/card\/([a-z0-9]{8,64})\/[0-9a-f]{24}\.png$/.exec(path)?.[1];
-    if (card) { const at = await drawCard(card); if (!at) return file(q, res, resolve(built, "cards/site.png"), statSync(resolve(built, "cards/site.png")).size, { "content-type": "image/png", "cache-control": "no-store" }); return file(q, res, at, statSync(at).size, { "content-type": "image/png", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" }); }
+    const card = /^\/card\/(night\/)?([a-z0-9]{8,64})\/[0-9a-f]{24}\.png$/.exec(path);
+    if (card) { const at = await (card[1] ? drawNight : drawCard)(card[2]); if (!at) return file(q, res, resolve(built, "cards/site.png"), statSync(resolve(built, "cards/site.png")).size, { "content-type": "image/png", "cache-control": "no-store" }); return file(q, res, at, statSync(at).size, { "content-type": "image/png", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff", "x-robots-tag": "noindex" }); }
     const pic = /^\/pic\/([0-9a-f]{64})$/.exec(path)?.[1];
     if (pic) { /* An invite shows some of these before anybody has signed in. What keeps them private is the name, which nobody can guess. */ need(me(q) ?? (q.headers["sec-fetch-dest"] === "image" ? "x" : undefined)); const at = blobAt(pic); const t = existsSync(at) && statSync(at).size <= 12e6 ? picture(readFileSync(at)) : ""; if (!t) return json(res, { error: "Not here." }, 404); return file(q, res, at, statSync(at).size, { "content-type": t, "cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox" }); }
     const inside = (root: string, p: string) => { const f = resolve(root, `.${decodeURIComponent(p)}`); return f.startsWith(root + sep) && existsSync(f) && statSync(f).isFile() ? f : ""; };

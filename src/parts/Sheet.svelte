@@ -19,6 +19,7 @@
   import HubSheet from "./HubSheet.svelte";
   import Label from "./Label.svelte";
   import NightAsk from "./NightAsk.svelte";
+  import NightList from "./NightList.svelte";
   import NightView from "./NightView.svelte";
   import OneOf from "./OneOf.svelte";
   import Pictures from "./Pictures.svelte";
@@ -47,7 +48,7 @@ ${guide(store.groupName, store.crew.slug, location.origin, store.box)}` : "");
   /** Picking from scratch starts with nobody, so nothing goes to somebody by accident. */
   function choose(w: typeof who) { if (w === who) return; const had = i ? store.shared(i) : []; to = w === "all" ? [...store.room] : w === "some" && had.length < store.room.length ? [...had] : []; mine = w === "me"; who = w; }
   /** What a screen reader calls the dialog. */
-  const called = $derived(!s ? "" : s.kind === "friend" ? people[s.who].name : s.kind === "people" ? `Who can open ${i?.name}` : s.kind === "hold" ? `${i?.name} is waiting for you` : s.kind === "approve" ? `Look over ${i?.name}` : s.kind === "scan" ? `${i ? store.verb(i) : "Open"} on your phone` : { plan: "Plan a game night", night: "Game night", same: "Make them one", friends: "People", settings: "Group settings", group: "Start a group", links: `${store.groupName} is ready`, invite: "Invite friends", want: "Make it", me: "Settings", guide: "The message for your AI", art: "Pictures", github: "GitHub" }[s.kind]);
+  const called = $derived(!s ? "" : s.kind === "friend" ? people[s.who].name : s.kind === "people" ? `Who can open ${i?.name}` : s.kind === "hold" ? `${i?.name} is waiting for you` : s.kind === "approve" ? `Look over ${i?.name}` : s.kind === "scan" ? `${i ? store.verb(i) : "Open"} on your phone` : { plan: "Plan a game night", night: "Game night", nights: "Game nights", same: "Make them one", friends: "People", settings: "Group settings", group: "Start a group", links: `${store.groupName} is ready`, invite: "Invite friends", want: "Make it", me: "Settings", guide: "The message for your AI", art: "Pictures", github: "GitHub" }[s.kind]);
   const close = () => (store.sheet = null);
   /** Another one can take its place while this is open. It says so, and holds the button back a moment, so a click can't land on what nobody has read. */
   let swapped = $state<"" | "just" | "read">(""), was_ = "", own_ = false;
@@ -154,7 +155,8 @@ ${guide(store.groupName, store.crew.slug, location.origin, store.box)}` : "");
     {:else if s.kind === "art"}{#key s.id}<Pictures id={s.id} />{/key}
     {:else if s.kind === "same" && i}<OneOf id={i.id} />
     {:else if s.kind === "plan"}{#key s.id}<NightAsk game={s.id} />{/key}
-    {:else if night}{#key night.id}<NightView p={night} />{/key}
+    {:else if night}{#key night.id}<NightView p={night} more={s.kind === "night" && !!s.more} />{/key}
+    {:else if s.kind === "nights"}<NightList />
     {:else if s.kind === "guide"}
       {@const all = `${message(store.groupName, store.updating ? store.find(store.updating)?.name : undefined)}\n\n${guide(store.groupName, store.crew.slug, location.origin, store.box)}`}
       <h2>The message for your AI</h2>

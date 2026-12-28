@@ -2,15 +2,12 @@
   // Starting a game night: which game, the nights and the times. Everybody who can open the game gets asked.
   import { onMount, untrack } from "svelte";
   import { people } from "../lib/data";
-  import { clock, day, hour, HOURS, moment, nights as next } from "../lib/plans";
+  import { day, hour, HOURS, moment, nights as next } from "../lib/plans";
   import { store } from "../lib/store.svelte";
-  import AppIcon from "./AppIcon.svelte";
   import NightPic from "./NightPic.svelte";
   import NightTop from "./NightTop.svelte";
   let { game }: { /** From the sidebar there's none yet, so it asks which. */ game?: string } = $props();
-  const free = $derived(store.playable.filter((i) => !store.planOf(i.id)).sort((a, b) => Number(b.by === store.me) - Number(a.by === store.me)));
-  /** What has a time goes first, soonest on top. */
-  const coming = $derived([...store.going].sort((a, b) => (a.landed ?? Infinity) - (b.landed ?? Infinity) || 0));
+  const free = $derived([...store.unplanned].sort((a, b) => Number(b.by === store.me) - Number(a.by === store.me)));
   /** It keeps the one it opened on, whatever else comes in. */
   let picked = $state<string | undefined>(untrack(() => free[0]?.id)), asking = $state(false);
   const id = $derived(game ?? (picked && store.find(picked) ? picked : free[0]?.id)), i = $derived(id ? store.find(id) : undefined);
@@ -34,8 +31,6 @@
 </script>
 
 {#if i}<NightTop id={i.id}>When should we {i.by === store.me ? "try" : "play"} {i.name}?</NightTop>{:else}<h2>Game nights</h2>{/if}
-{#if !game && store.going.length}<div class="group"><p class="label">Coming up</p>
-  <ul>{#each coming as p (p.id)}{@const x = store.find(p.app)}{#if x}<li><button class="row" onclick={() => (store.sheet = { kind: "night", plan: p.id })}><AppIcon id={p.app} size={30} /><b>{x.name}{#if p.games.length > 1}{" "}<small>+{p.games.length - 1} {p.games.length > 2 ? "others" : "other"}</small>{/if}</b><span>{p.landed ? `${day(p.landed, true)}, ${clock(p.landed)}` : store.asksMe(p) ? "Answer" : p.failed ? "No time suits" : "Finding a time"}</span></button></li>{/if}{/each}</ul></div>{/if}
 {#if i}
   {#if !game && free.length > 1}<div class="group"><p class="label">Which game</p><div class="which" role="group" aria-label="Which game">{#each free as x (x.id)}<button aria-label={x.name} aria-pressed={x.id === id} onclick={() => (picked = x.id)}><NightPic id={x.id} /></button>{/each}</div></div>{/if}
   <div class="group"><p class="label">Which nights</p><div class="pick four" role="group" aria-label="Which nights">{#each list as n (n)}<button class={[nights.includes(n) && "on"]} aria-pressed={nights.includes(n)} onclick={() => (chosen = flip(nights, n))}>{day(moment(n, 20), true)}</button>{/each}</div></div>
@@ -51,7 +46,6 @@
   .pick button:disabled { opacity: 0.35; } .late { font: 14px/1.4 var(--body); color: var(--text-2); }
   .which { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; max-height: 212px; margin: -3px; padding: 3px; overflow: auto; } .which button { border-radius: 12px; }
   .which [aria-pressed="true"] { box-shadow: 0 0 0 2.5px var(--cream); } .which [aria-pressed="false"] :global(img) { filter: saturate(0.7) brightness(0.62); }
-  .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; border-bottom: 1px solid var(--line); font-family: var(--body); } .row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font: 600 15px/1.4 var(--body); } .row small { font: 400 15px/1.4 var(--body); color: var(--text-2); } .row span:last-child { flex: none; color: var(--cyan); } .row:hover b { color: var(--cream); }
   .bar { position: sticky; z-index: 2; bottom: calc(-1 * var(--pad)); display: grid; gap: 8px; margin-bottom: calc(-1 * var(--pad)); padding: 10px 0 var(--pad); background: var(--bg-raised); } .bar .btn { width: 100%; } .bar p { font: 14px/1.4 var(--body); color: var(--text-2); }
   @media (max-width: 460px) { .which { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>

@@ -7,9 +7,11 @@ import { data } from "./config.ts";
 import { one } from "./db.ts";
 import { blobAt } from "./intake.ts";
 import { DOTS, sizeOf } from "./art.ts";
+import { nightWords } from "./nightwords.ts";
+import { sharedNight } from "./plans.ts";
 import { inGroup, itemsIn, readLink, user } from "./world.ts";
 
-export type Card = { kind: "plain"; say: string; hut: boolean } | { kind: "group"; group: string; by: string; /** Which drawn icon. */ emblem: string; /** Which of the four scenes it comes in. */ scene: number; /** Their own icon, if they have one. */ pic?: string; type?: string; size?: [number, number] } | { kind: "app"; by: string; name: string; /** The name its cover is drawn from, when that's another. */ drawn?: string; /** A game is to play. Anything else is to try. */ game: boolean; /** Where their own picture is, and what it is. */ pic?: string; type?: string; size?: [number, number]; /** Its wordmark, and how big that is. */ mark?: { pic: string; w: number; h: number } };
+export type Card = { kind: "plain"; say: string; hut: boolean } | { kind: "group"; group: string; by: string; /** Which drawn icon. */ emblem: string; /** Which of the four scenes it comes in. */ scene: number; /** Their own icon, if they have one. */ pic?: string; type?: string; size?: [number, number] } | { kind: "app"; by: string; name: string; /** The name its cover is drawn from, when that's another. */ drawn?: string; /** A game is to play. Anything else is to try. */ game: boolean; /** Where their own picture is, and what it is. */ pic?: string; type?: string; size?: [number, number]; /** Its wordmark, and how big that is. */ mark?: { pic: string; w: number; h: number } } | { kind: "night"; name: string; drawn?: string; /** What it asks, or when it is. */ big: string; /** The nights to pick from, when there's more than one. */ line: string; date: string; pic?: string; type?: string; size?: [number, number] };
 export const kindOf = (b: Buffer) => (b.length < 12 ? "" : b.readUInt32BE(0) === 0x89504e47 ? "image/png" : b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : b.subarray(0, 4).toString() === "GIF8" ? "image/gif" : b.subarray(8, 12).toString() === "WEBP" ? "image/webp" : "");
 /** What an invite is to: one app everybody in the group can open, or all of it. */
 export function invited(code: string) {
@@ -42,6 +44,17 @@ export function cardAhead(me: string, group: unknown, thing: unknown, all: boole
   const g = inGroup(group, me);
   return drawn(cardOf({ group: g.name, by: user(me)!.name, emblem: g.emblem, icon: g.icon, scene: turn(g.id, all ? g.code : undefined), app: thing ? itemsIn(g.id).find((i) => i.id === thing && !i.only && !i.asking) : undefined }));
 }
+/** What a chat shows for a game night's link: its title, a line about it, and the picture. */
+export function nightCard(id: string): [string, string, string] | undefined {
+  const x = sharedNight(id); if (!x) return undefined;
+  const c = nightFor(id), { one } = nightWords(x.nights, x.tz, x.set), where = "where your friends share the games they make";
+  return [x.set ? "The game night is set" : one ? "Can you make it?" : x.nights.length === 1 ? "Help pick a time" : "Help pick a game night", x.set ? `Tell them on swif if you're coming. It's ${where}.` : `Answer on swif, ${where}.`, c ? `/card/night/${id}/${nameOf(c)}.png` : "/cards/site.png"];
+}
+function nightFor(id: string): Card | undefined {
+  const x = sharedNight(id), i = x?.game; if (!i || !drawable(i.name)) return undefined;
+  const { one: _, ...said } = nightWords(x.nights, x.tz, x.set); return { kind: "night", name: i.name, drawn: i.drawn, ...said, ...(own(i.land) ?? own(i.pic)) };
+}
+export const drawNight = (id: string) => drawn(nightFor(id));
 /** Goes up when the drawing changes, so chats fetch new ones. */
 const LOOK = 9, dir = resolve(data, "cards");
 const nameOf = (c: Card) => createHash("sha256").update(JSON.stringify([LOOK, c])).digest("hex").slice(0, 24);

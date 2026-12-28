@@ -12,7 +12,7 @@
   import Icon from "./Icon.svelte";
   import NightPic from "./NightPic.svelte";
   import NightTop from "./NightTop.svelte";
-  let { p }: { p: Plan } = $props();
+  let { p, more: on = false }: { p: Plan; /** It was opened from the sidebar, so there's a way on to planning another. */ more?: boolean } = $props();
   const game = $derived(store.find(p.app)!), own = $derived(p.by === store.me), test = $derived(game.by === p.by), asker = $derived(people[p.by]?.name);
   /** How far it is with you. The time is settled, you're answering, or you're waiting for the rest. */
   let changing = $state(false), busy = $state(false);
@@ -66,6 +66,13 @@
   const settle = async () => { if (await ask("plan.settle", { t: lock })) { shifting = false; want = null; look = ""; } };
   const change_ = () => { want = null; look = ""; shifting = true; };
 
+  // ---- Sending it on, to a chat where friends see it sooner
+  let sent = $state(false), again: ReturnType<typeof setTimeout>;
+  const send = async () => { if (await store.shareNight(p)) { sent = true; clearTimeout(again); again = setTimeout(() => (sent = false), 2500); } };
+  /** One more at any of the times that are left is all it takes. */
+  const near = $derived(Object.values(p.open).some((l) => l.some((t) => p.times[t]?.length === ENOUGH - 1)));
+  const another = $derived(on && !asking && !moving && store.unplanned.length > 0);
+
   // ---- Settled
   /** The time it was on before it moved. Opening this is seeing it, so it's only said here once more. */
   let from = $state<number>();
@@ -90,6 +97,9 @@
 {#snippet board()}{#if p.evenings.length}<div class="nights" role="group" aria-label="Nights" style="--n:{Math.min(4, p.evenings.length)}">{#each p.evenings as e (e.id)}{@const n = most(e)}{@const out = shutOut(e)}<button class={[(out || (!p.landed && !p.open[e.id]?.length)) && "out"]} aria-pressed={e === shown} disabled={out} onclick={() => night(e)}><b>{day(firstOf(e, p.open), true)}</b>{#if n}<small>{n} can come</small>{/if}</button>{/each}</div>
   <ul class="times">{#each shown.times as t (t)}{@const out = p.landed ? !fits(t) : !p.open[shown.id]?.includes(t)}{@const top = !p.landed && p.on && t === p.best}<li class={[out && "out", (choosing ? t === lock : top) && "best"]}>{#snippet inside()}<b>{hour(t, firstOf(shown, p.open))}</b>{@render faces(p.times[t] ?? [])}{#if top}<i>Winning</i>{:else if t === p.landed}<i>Now</i>{/if}{/snippet}
     {#if choosing && fits(t)}<button aria-pressed={t === lock} onclick={() => (want = t)}>{@render inside()}</button>{:else}<div>{@render inside()}</div>{/if}</li>{/each}</ul>{/if}{/snippet}
+
+{#snippet share(quiet: boolean)}<button class={["btn lg share", quiet && "quiet"]} onclick={send}><Icon name={sent ? "check" : "link"} size={19} />Share</button>{/snippet}
+{#snippet next_()}{#if another}<button class="link" onclick={() => store.planAnother()}>Plan another</button>{/if}{/snippet}
 
 <NightTop id={p.app} tall={!!p.landed && !moving}>
   {#if p.landed && moving}Change the time
@@ -118,7 +128,7 @@
   {#if first && allNo && mayIdea && others.length}<div class="group"><p class="label">Another night instead?</p><div class="pick four" role="group" aria-label="Another night instead?">{#each others as n (n)}<button class={[idea === n && "on"]} aria-pressed={idea === n} onclick={() => (idea = idea === n ? null : n)}>{day(moment(n, 20), true)}</button>{/each}</div>
     {#if idea !== null}{@render pills(HOURS.map((h) => moment(idea!, h)), ideaHours.map((h) => moment(idea!, h)), (t) => (ideaHours = flip(ideaHours, new Date(t).getHours())), moment(idea, 18))}{/if}</div>{/if}
 {:else}
-  <p class="say" aria-live="polite">{p.failed ? "No time suits enough people." : !p.on || !p.best ? "No time works for 2 of you yet" : tie ? `It's a tie, so the sooner time is winning: ${at(p.best)}` : `${At(p.best)} is winning`}</p>
+  <p class="say" aria-live="polite">{p.failed ? "No time suits enough people." : !p.on || !p.best ? (near ? "It just needs one more person" : "No time works for 2 of you yet") : tie ? `It's a tie, so the sooner time is winning: ${at(p.best)}` : `${At(p.best)} is winning`}</p>
   {@render board()}
   {#if !own}<p class="soft">{none ? "No problem. Catch the next one." : p.left ? `${p.left === 1 ? "1 person" : `${p.left} people`} still to answer` : ""}{#if !p.failed} <button class="link" onclick={change}>{none ? "Actually, I can come" : "Change your answer"}</button>{/if}</p>{/if}
 {/if}
@@ -137,13 +147,14 @@
 {#if p.mayEnd && !moving}<div class="ends">{#if own && p.landed && !p.started && may.some((t) => t !== p.landed)}<button class="link" onclick={change_}>Change the time</button>{/if}<button class={["link", sure && "sure"]} disabled={busy} onclick={() => off()}>{sure ? "Press again to call it off" : "Call it off"}</button></div>{/if}
 
 {#if p.landed && moving}<div class="bar keep"><p>Everyone hears about it.</p><button class="btn lg quiet" onclick={() => (shifting = false)}>Keep it</button><button class="btn lg" disabled={busy || !lock || lock === p.landed} onclick={settle}>{lock && lock !== p.landed ? `Move to ${onDay(lock)} at ${hour(lock)}` : "Pick a time"}</button></div>
-{:else if p.landed}{#if am || own}<div class="bar">{#if p.undo && !p.started}<p role="status">Locked in <button class="link" disabled={busy} onclick={() => ask("plan.undo")}>Undo</button></p>{/if}{#if p.started}<Action item={game} size="lg" />{:else}<a class="btn lg" href="/api/night/{p.id}.ics" download onclick={() => (got = true)}><Icon name={got ? "check" : "calendar"} size={19} />Add to calendar</a>{/if}</div>{/if}
-{:else if p.failed && own}<div class="bar"><button class="btn lg" disabled={busy} onclick={() => off(true)}>Try other nights</button></div>
+{:else if p.landed}{#if am || own || another}<div class="bar">{#if p.undo && !p.started}<p role="status">Locked in <button class="link" disabled={busy} onclick={() => ask("plan.undo")}>Undo</button></p>{/if}{#if !am && !own}{:else if p.started}<Action item={game} size="lg" />{:else}<div class="both">{@render share(true)}<a class="btn lg" href="/api/night/{p.id}.ics" download onclick={() => (got = true)}><Icon name={got ? "check" : "calendar"} size={19} />Add to calendar</a></div>{/if}{@render next_()}</div>{/if}
+{:else if p.failed && own}<div class="bar"><button class="btn lg" disabled={busy} onclick={() => off(true)}>Try other nights</button>{@render next_()}</div>
 {:else if asking}<div class={["bar", !(allNo && !first) && first && "two"]}>
   {#if first && allNo}<button class="btn lg quiet" disabled={busy} onclick={() => answer({ no: true })}>Not this time</button>{#if mayIdea && others.length}<button class="btn lg" disabled={busy || !ideaTimes.length} onclick={() => answer({ at: all(), idea: ideaTimes })}>Suggest it</button>{/if}
   {:else}{#if first}<button class="btn lg quiet" onclick={() => { for (const e of rows) say(e.id, []); }}>None of these</button>{/if}<button class="btn lg" disabled={busy || !(any || allNo)} onclick={() => answer({ at: all() })}>Send</button>{/if}
 </div>
-{:else if lock}<div class="bar">{#if waits}<p>{waits}</p>{/if}<button class="btn lg" disabled={busy} onclick={settle}>Lock in {at(lock)}</button></div>{/if}
+{:else if lock}<div class="bar">{#if waits}<p>{waits}</p>{/if}<div class="both">{@render share(true)}<button class="btn lg" disabled={busy} onclick={settle}>Lock in {at(lock)}</button></div>{@render next_()}</div>
+{:else if another || (!p.failed && !none)}<div class="bar">{#if !p.failed && !none}{@render share(!own)}{/if}{@render next_()}</div>{/if}
 
 <style>
   .game { display: block; font: 600 17px/1.5 var(--body); color: var(--text-1); } .day, .clock { display: block; } .day { font-size: 34px; line-height: 1.1; } .clock { font-size: 88px; line-height: 0.95; } @media (max-height: 700px) { .day { font-size: 26px; } .clock { font-size: 60px; } }
@@ -168,5 +179,8 @@
   .add > span { display: grid; place-items: center; height: 118px; border: 1.5px dashed rgba(246, 241, 217, 0.34); border-radius: 12px; color: var(--cream); } .add > small { color: var(--text); font-weight: 500; }
   .out-it { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--cream); background: rgba(5, 8, 14, 0.75); }
   .ends { display: flex; flex-wrap: wrap; gap: 4px 22px; } .ends .link:not(.sure) { color: var(--text-2); }
-  .bar { position: sticky; z-index: 3; bottom: calc(-1 * var(--pad)); display: grid; gap: 10px; margin-top: auto; margin-bottom: calc(-1 * var(--pad)); padding: 10px 0 var(--pad); background: var(--bg-raised); } .bar p { font: 15px/1.4 var(--body); color: var(--text-2); text-align: center; } .bar p .link { margin-left: 8px; } .keep { grid-template-columns: auto minmax(0, 1fr); } .keep p { grid-column: 1 / -1; } .keep .quiet { padding-inline: 26px; } .bar :global(.btn) { width: 100%; min-width: 0; padding-inline: 12px; } .two:has(.btn + .btn) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bar { position: sticky; z-index: 3; bottom: calc(-1 * var(--pad)); display: grid; gap: 10px; margin-top: auto; margin-bottom: calc(-1 * var(--pad)); padding: 10px 0 var(--pad); background: var(--bg-raised); } .bar p { font: 15px/1.4 var(--body); color: var(--text-2); text-align: center; } .bar p .link { margin-left: 8px; } .keep { grid-template-columns: auto minmax(0, 1fr); } .keep p { grid-column: 1 / -1; } .keep .quiet { padding-inline: 26px; } .bar :global(.btn) { width: 100%; min-width: 0; padding-inline: 12px; } .bar > .link { justify-self: center; color: var(--text-2); }
+  /* Side by side while they fit. Otherwise each has a line of its own. */
+  .both { display: flex; flex-wrap: wrap; gap: 10px; } .both > :global(.btn) { flex: 999 0 auto; width: auto; max-width: 100%; } .both > .share { flex-grow: 1; padding-inline: 22px; }
+  .two:has(.btn + .btn) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 </style>

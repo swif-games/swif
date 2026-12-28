@@ -27,7 +27,7 @@ export const text = (runs: Run[], size: number, x: number, y: number, fill: stri
 /** A line with the middle of its ink at `x`, standing on `y`. */
 export const mid = (runs: Run[], size: number, x: number, y: number, fill: string) => { const i = ink(runs); return text(runs, size, x - (i.l + i.w / 2) * size, y, fill); };
 export const wide = (t: string, f: Face) => ink([[t, f]]).w;
-function cut(t: string, f: Face, size: number, room: number) { if (wide(t, f) * size <= room) return t; let s = [...t]; while (s.length > 1 && wide(`${s.join("").trimEnd()}…`, f) * size > room) s = s.slice(0, -1); return `${s.join("").trimEnd()}…`; }
+export function cut(t: string, f: Face, size: number, room: number) { if (wide(t, f) * size <= room) return t; let s = [...t]; while (s.length > 1 && wide(`${s.join("").trimEnd()}…`, f) * size > room) s = s.slice(0, -1); return `${s.join("").trimEnd()}…`; }
 /** Who is asking. A long name gives way to the first one before it gets cut. */
 export const who = (t: string, size: number, room: number): Run => [wide(t, "bold") * size <= room ? t : cut(t.split(/\s+/)[0], "bold", size, room), "bold"];
 export type Set = { l: string[]; size: number; lead: number; high: number; wide: number };

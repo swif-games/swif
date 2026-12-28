@@ -11,7 +11,7 @@
   const label = $derived(asks ? "Answer" : p?.landed ? `${day(p.landed, true)}, ${clock(p.landed)}` : p ? "See answers" : "Find a time");
   /** On a cover, a night you're going to says when it is. */
   const when = $derived(corner && !asks && !mine && set ? set.landed : undefined);
-  const called = $derived(`${item ? (p ? `${label}: game night for ${item.name}` : `Plan a game night for ${item.name}`) : asks ? "Game nights, one to answer" : mine && said ? `Game nights, ${said} answered` : set ? "Game nights, one is on" : "Plan a game night"}`);
+  const called = $derived(`${item ? (p ? `${label}: game night for ${item.name}` : `Plan a game night for ${item.name}`) : asks ? "Game nights, one to answer" : mine && said ? `Game nights, ${said} answered` : set ? "Game nights, one is on" : plans.length ? "Game nights" : "Plan a game night"}`);
 </script>
 
 <button class={["btn", words ? "lg words" : "round", corner && "corner", big && "big", when && "when", when && wide && "wide"]} aria-haspopup="dialog" aria-label={called} title={words ? undefined : called} onclick={() => store.openNight(item?.id)}>

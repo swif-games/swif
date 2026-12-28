@@ -163,7 +163,8 @@ function jobsIn(raw: unknown): Job[] | string {
   }
   return out;
 }
-const zone = (z: unknown) => { try { return new Intl.DateTimeFormat("en-US", { timeZone: String(z) }).resolvedOptions().timeZone; } catch { return Intl.DateTimeFormat().resolvedOptions().timeZone; } };
+/** A time zone somebody's page or AI said it is in, or this computer's when that is no zone. */
+export const zone = (z: unknown) => { try { return new Intl.DateTimeFormat("en-US", { timeZone: String(z) }).resolvedOptions().timeZone; } catch { return Intl.DateTimeFormat().resolvedOptions().timeZone; } };
 /** What a server part asks for by name. */
 const WANTS = /process\.env\.([A-Z][A-Z0-9_]{2,60})\b(?!\s*(?:\|\||\?\?))|os\.environ\[\s*["']([A-Z][A-Z0-9_]{2,60})["']\s*\]|os\.getenv\(\s*["']([A-Z][A-Z0-9_]{2,60})["']\s*\)/g;
 /** Names every computer sets by itself, or that swif does. */

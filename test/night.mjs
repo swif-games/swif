@@ -2,6 +2,7 @@
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { begin, ok, sleep } from "./kit.mjs";
+import { nightWords } from "../server/nightwords.ts";
 import { askDays, clock, hours, moment, nights, reckon } from "../src/lib/plans.ts";
 const HOUR = 36e5, DAY = 864e5;
 
@@ -46,6 +47,17 @@ try {
   ok("one at a time for a game", (await no(Ada, "plan.start", { app: moth, evenings: [sat] })).includes("already a game night"));
   const [e1, e2] = p.evenings.map((e) => e.id);
   await Ada.go("/"); ok("a friend sees it as a question", await Ada.sees(/Try Moth Race with Dan\? \w+\? \w+\?/)); ok("without a time", !/\d ?PM/.test(await Ada.text()));
+
+  // ---- What its link says in a chat, on the clock of whoever asked
+  {
+    const base = new URL(dan.p.url()).origin, words = async () => /og:title" content="([^"]*)"/.exec(await (await fetch(`${base}/night/${id}`)).text())[1], zone = (z) => act(dan, "plan.share", { id, tz: z }), kept = () => inside((d) => JSON.parse(d.prepare("select doc from plans where id = ?").get(id).doc).tz);
+    ok("somebody who isn't in the group can't share it", !!(await (async () => { const x = await s.person("Zed"); await x.go("/"); return no(x, "plan.share", { id, tz: "Asia/Tokyo" }); })())); await act(Ada, "plan.share", { id, tz: "Asia/Tokyo" }); ok("a friend can", kept() === "Asia/Tokyo" && (await words()) === "Help pick a game night", kept());
+    await zone("America/Phoenix"); await act(Ada, "plan.share", { id, tz: "Asia/Tokyo" }); ok("whoever asked decides whose clock it is", kept() === "America/Phoenix"); ok("nonsense isn't a time zone", await zone("Not/Here").then(() => !!Intl.DateTimeFormat("en", { timeZone: kept() })));
+    const t = Date.UTC(2027, 0, 9, 3), july = Date.UTC(2027, 6, 10, 3), H = HOUR, ny = "America/New_York";
+    const is = (what, got, want) => ok(what, JSON.stringify([got.big, got.line, got.date]) === JSON.stringify(want), JSON.stringify(got));
+    is("one time", nightWords([[t]], ny, false), ["Your RSVP is requested", "Friday at 10 PM Eastern", "January 8"]); is("a few nights", nightWords([[t, t + H], [t + DAY], [t + 24 * DAY]], ny, false), ["Your RSVP is requested", "Friday, Saturday or Monday", "January 8, 9 or February 1"]); is("a lot of nights", nightWords([0, 1, 2, 4].map((k) => [t + k * DAY]), ny, false), ["Your RSVP is requested", "4 nights to pick from", "January 8 to 12"]);
+    is("once it's set", nightWords([[t]], "America/Phoenix", true), ["Friday at 8 PM Mountain", "", "January 8"]); is("Arizona in summer isn't on the same clock as Denver", nightWords([[july]], "America/Phoenix", true), ["Friday at 8 PM Mountain Standard", "", "July 9"]); is("far away", nightWords([[t]], "Asia/Kolkata", true), ["Saturday at 8:30 AM India", "", "January 9"]);
+  }
 
   // ---- Answering
   ok("an empty answer isn't one", (await no(Ada, "plan.answer", { id, at: {} })).includes("yes or no")); ok("a night that isn't there doesn't count", !!(await no(Ada, "plan.answer", { id, at: { nope: fri } })));

@@ -3,6 +3,7 @@ import type { Group, Item, Who } from "../src/lib/data.ts";
 import { ENOUGH, reckon, unsaid, type Answer, type Evening, type Plan } from "../src/lib/plans.ts";
 import * as r from "../src/lib/rules.ts";
 import { all, one, run, token, tx } from "./db.ts";
+import { zone } from "./read.ts";
 import { app, canSee, does, inGroup, nope, told } from "./world.ts";
 
 const MINUTE = 6e4, HOUR = 36e5, DAY = 864e5;
@@ -13,6 +14,7 @@ export type PlanDoc = {
   by: Who; app: string; made: number; evenings: Evening[]; answers: Record<Who, Answer>; games: { app: string; by: Who }[];
   /** The time it settled on, and when. For a minute after, a changed answer can still move it. */ landed?: Landed;
   /** Called off, and who has seen that. */ off?: { by: Who; at: number; seen: Who[]; /** What the game was called, when it was taken out and that ended it. */ gone?: string };
+  /** Where the clock is that its link picture goes by. There's one once somebody has shared it, and before that the link says nothing. */ tz?: string;
 };
 type Landed = {
   t: number; at: number;
@@ -107,6 +109,11 @@ Object.assign(does, {
     d.landed = !to || to.t <= now ? undefined : to.t === x.t || !seen.length ? to : { ...to, was: x.t, heard: people.filter((w) => !seen.includes(w)) };
     settle(d, people, now); save(id, d); told(g.id);
   },
+  /** Somebody is about to put its link in a chat, so that may show what it's about. The times are said as they are where whoever asked is. */
+  "plan.share": (me: Who, a: Record<string, unknown>) => {
+    const { id, d } = plan(a.id, me), tz = zone(a.tz); if (d.tz && (d.by !== me || d.tz === tz)) return;
+    d.tz = tz; save(id, d);
+  },
   "plan.game": (me: Who, a: Record<string, unknown>) => {
     const { id, d, g, people } = plan(a.id, me), had = d.games.find((x) => x.app === a.app);
     if (a.off) { if (!had || had.app === d.app) return; if (had.by !== me && d.by !== me) nope("Only whoever added it can take it out.", 403); d.games = d.games.filter((x) => x !== had); }
@@ -151,6 +158,13 @@ export function plansFor(me: Who, g: Group, items: Item[], now = Date.now()): Pl
       ...(d.by === me ? { undo: fresh(d, now), wait, no, cant: done ? people.filter((w) => !wait.includes(w) && !no.includes(w) && !x.here[d.landed!.t].includes(w)) : [] } : {}),
     }];
   });
+}
+
+/** What its link may say to anybody who has it, once it's been shared: the game, if the whole group can open that, and the times that are left. Never who's asked or who's coming. */
+export function sharedNight(id: string, now = Date.now()) {
+  const row = one<Row>("select * from plans where id = ?", id), d = row && read(row).d; if (!d?.tz || d.off || over(d, now)) return undefined;
+  const { i, g } = app(d.app), { open } = reckon({ ...d, people: asked(i, g) }, now), left = d.landed ? [[d.landed.t]] : d.evenings.map((e) => open[e.id]).filter((l) => l.length);
+  return left.length ? { game: i.only || i.asking ? undefined : i, tz: d.tz, set: !!d.landed, nights: left } : undefined;
 }
 
 /** The settled time, for a calendar: two hours, with a reminder an hour before. */

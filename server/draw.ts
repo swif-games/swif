@@ -4,7 +4,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import { art } from "../src/lib/art.ts";
 import { emblems } from "../src/lib/emblems.ts";
 import { night } from "../src/lib/night.ts";
-import { CREAM, font, ink, LOGO, mid, name, Resvg, svg, text, who, type Run, type Set } from "./lettering.ts";
+import { CREAM, cut, font, ink, LOGO, mid, name, Resvg, svg, text, who, type Run, type Set } from "./lettering.ts";
 import { scenes } from "./invites.ts";
 import type { Card } from "./cards.ts";
 
@@ -39,6 +39,15 @@ function app(c: Extract<Card, { kind: "app" }>) {
   const cover = picture(c, 0, 0, 1200, high) || `<g transform="translate(0 ${Math.max(high / 2 - 450, -270)})">${art(c.drawn ?? c.name, "k")}</g>`;
   return `${fade(w.top)}<rect width="1200" height="630" fill="#05080e"/>${cover}<rect width="1200" height="630" fill="url(#shade)"/>${w.body}`;
 }
+/** A game night: the cover on top, then the game, what it asks or when it is, the nights and the dates. */
+function plan(c: Extract<Card, { kind: "night" }>) {
+  const one = name(c.big, ROOM, 130, 112, { lines: 1 }), big = said(one.size >= 84 ? one : name(c.big, ROOM, 200, 104, { lines: 2 }));
+  const line = (t: string, size: number, seen = 1) => { const fit = Math.min(size, Math.max(size * 0.7, (ROOM / ink([[t, "line"]]).w))), s = cut(t, "line", fit, ROOM); return { high: fit * 0.72, put: (y: number) => text([[s, "line", seen]], fit, EDGE - ink([[s, "line"]]).l * fit, y + fit * 0.72, CREAM) }; };
+  const all = [line(c.name, 54), big, ...(c.line ? [line(c.line, 54)] : []), line(c.date, 44, 0.8)], gap = 28, high = all.reduce((a, x) => a + x.high + gap, -gap), top = 630 - EDGE - high; let y = top;
+  const body = all.map((x) => { const at = y; y += x.high + gap; return x.put(at); }).join(""), room = Math.round(top);
+  const cover = picture(c, 0, 0, 1200, room) || `<g transform="translate(0 ${Math.max(room / 2 - 450, -270)})">${art(c.drawn ?? c.name, "k")}</g>`;
+  return `${fade(top)}<rect width="1200" height="630" fill="#05080e"/>${cover}<rect width="1200" height="630" fill="url(#shade)"/>${body}<g transform="translate(${1200 - EDGE - LOGO_W} ${630 - EDGE - LOGO_H}) scale(${LOGO_H / 156}) translate(-11 54)">${LOGO}</g>`;
+}
 /** The group's icon in one of four scenes. One that can't be read gives way to a drawn one. */
 function group(c: Extract<Card, { kind: "group" }>) {
   const tile = (body: string, box: number) => `data:image/png;base64,${Buffer.from(new Resvg(svg(box, box, body), { fitTo: { mode: "width", value: 480 } }).render().asPng()).toString("base64")}`;
@@ -51,5 +60,5 @@ function plain(c: Extract<Card, { kind: "plain" }>) {
   return `<g transform="${c.hut ? "translate(0 -135) scale(.85)" : "translate(0 -45) scale(.75)"}">${night(c.hut)}</g>${c.hut ? "" : `<rect width="1200" height="630" fill="#05080e" opacity=".3"/>`}${logo(150, 214)}${put(n, 600, 432 + n.high, CREAM)}`;
 }
 const c = workerData as Card;
-const png = new Resvg(svg(1200, 630, c.kind === "app" ? app(c) : c.kind === "plain" ? plain(c) : group(c)), { font, imageRendering: 0 }).render().asPng();
+const png = new Resvg(svg(1200, 630, c.kind === "app" ? app(c) : c.kind === "night" ? plan(c) : c.kind === "plain" ? plain(c) : group(c)), { font, imageRendering: 0 }).render().asPng();
 parentPort!.postMessage(png);

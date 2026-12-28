@@ -27,7 +27,7 @@
   const here = (n: HTMLElement) => { setTimeout(() => n.focus()); };
 </script>
 
-<Plain head="Sign in to {address}" lines={2} body={sent ? "This browser isn't signed in. If you joined in another one, open this link there." : store.code && location.pathname.startsWith("/agent/") ? "Then you can let your AI in." : location.pathname.startsWith("/a/") ? "This is in a private group. If you're not in it yet, ask your friend for an invite." : "Every swif has accounts of its own. If yours moved to a new address, the one you had still works."}>
+<Plain head="Sign in to {address}" lines={2} body={sent ? "This browser isn't signed in. If you joined in another one, open this link there." : store.code && location.pathname.startsWith("/agent/") ? "Then you can let your AI in." : location.pathname.startsWith("/night/") ? "Then you'll see the game night. If you're not in the group yet, ask your friend for an invite." : location.pathname.startsWith("/a/") ? "This is in a private group. If you're not in it yet, ask your friend for an invite." : "Every swif has accounts of its own. If yours moved to a new address, the one you had still works."}>
   {#if sent}<div class="there"><span>{there.replace(/^https?:\/\//, "")}</span><button type="button" class="btn" onclick={copy}>{copied ? "Copied" : "Copy link"}</button></div><p class="soft or">Or sign in with your email.</p>{/if}
   <form novalidate onsubmit={go}>
     {#if you}<ThisYou {you} />{:else}<input use:here id="sign-email" class="field" type="email" autocomplete="username" placeholder="you@example.com" aria-label="Your email" bind:value={mail} oninput={() => (bad = "")} />{/if}

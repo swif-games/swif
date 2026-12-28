@@ -20,7 +20,7 @@ export type Tab = "you" | "use" | "host" | "ai" | "allow";
 export type GroupTab = "look" | "people" | "use";
 export type Asked = { id: string; kind: "old" | "other" | "stolen" | "lost"; name: string; who?: Who };
 export type Group = BaseGroup & { hidden: Record<Who, number>; asked: Asked[]; /** Joined with just a name, so a lost browser would lock them out. */ nomail: Who[] };
-export type Sheet = null | { kind: "friends"; /** Straight to leaving the group. */ leave?: boolean } | { kind: "group" } | { kind: "links"; links: { name: string; code: string }[]; first?: boolean } | { kind: "settings"; tab?: GroupTab } | { kind: "approve"; id: string } | { kind: "friend"; who: Who } | { kind: "hold"; id: string } | { kind: "people"; id: string } | { kind: "want"; id: string } | { kind: "invite"; /** What it opens on. */ thing?: string } | { kind: "art"; /** Without one, it's what you're about to share. */ id?: string } | { kind: "guide" } | { /** Copies shared one by one, to be made one. */ kind: "same"; id: string } | { kind: "me"; tab?: Tab; /** Opened to add an email, so it's done once there is one. */ mail?: boolean; /** Straight to signing in to the account they already have. */ sign?: boolean } | { kind: "github"; no?: boolean } | { /** A code that opens it on a phone. */ kind: "scan"; id: string } | { /** Starting a game night, for one game or whichever you pick. */ kind: "plan"; id?: string } | { kind: "night"; plan: string };
+export type Sheet = null | { kind: "friends"; /** Straight to leaving the group. */ leave?: boolean } | { kind: "group" } | { kind: "links"; links: { name: string; code: string }[]; first?: boolean } | { kind: "settings"; tab?: GroupTab } | { kind: "approve"; id: string } | { kind: "friend"; who: Who } | { kind: "hold"; id: string } | { kind: "people"; id: string } | { kind: "want"; id: string } | { kind: "invite"; /** What it opens on. */ thing?: string } | { kind: "art"; /** Without one, it's what you're about to share. */ id?: string } | { kind: "guide" } | { /** Copies shared one by one, to be made one. */ kind: "same"; id: string } | { kind: "me"; tab?: Tab; /** Opened to add an email, so it's done once there is one. */ mail?: boolean; /** Straight to signing in to the account they already have. */ sign?: boolean } | { kind: "github"; no?: boolean } | { /** A code that opens it on a phone. */ kind: "scan"; id: string } | { /** Starting a game night, for one game or whichever you pick. */ kind: "plan"; id?: string } | { kind: "night"; plan: string; /** Opened from the sidebar, so there's a way on to planning another. */ more?: boolean } | { /** The ones a group has going. */ kind: "nights" };
 export type Check = { id: string; label: string; state: "wait" | "run" | "ok" | "warn" | "bad" | "skip"; result?: string; /** How many files it's about. */ n?: number };
 /** What may be a password: where it is and what it says there. */
 export type Find = { at: string; text: string; id: string; sure: boolean; inside?: boolean; tip?: string };
@@ -379,7 +379,19 @@ class Store {
   planOf = (app: string) => this.plans.find((p) => p.app === app && !p.off) ?? this.plans.find((p) => !p.off && p.games.some((x) => x.app === app));
   asksMe = (p: Plan) => !p.off && !p.failed && !p.started && p.ask.length > 0;
   coming = (p: Plan) => !!p.landed && !!p.times[p.landed]?.includes(this.me);
-  openNight(app?: string) { const p = app ? this.planOf(app) : this.going.find((p) => this.asksMe(p)); this.sheet = p ? { kind: "night", plan: p.id } : { kind: "plan", id: app }; }
+  /** Games you could plan a night for: the ones that aren't in one yet. */
+  unplanned = $derived(this.playable.filter((i) => !this.planOf(i.id)));
+  /** For one game, its night or the form for one. From the sidebar, what the group has going already, and the form when that's nothing. */
+  openNight(app?: string) { const l = app ? [this.planOf(app)].flatMap((p) => p ?? []) : this.going; this.sheet = l.length > 1 ? { kind: "nights" } : l.length ? { kind: "night", plan: l[0].id, more: !app } : { kind: "plan", id: app }; }
+  planAnother() { this.sheet = { kind: "plan" }; }
+  /** Puts a night's link in the clipboard, or hands it to whatever a phone sends things with. Chats keep the first picture they got for an address, so once it has a time, or another one, the address is another too. */
+  async shareNight(p: Plan) {
+    const url = `${location.origin}/night/${p.id}${p.landed ? `?at=${(p.landed / 6e4).toString(36)}` : ""}`, tell = post("do", { op: "plan.share", a: { id: p.id, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } }).catch(() => {});
+    if (hold() === "computer" || !navigator.share) return this.copy(url, "Link copied");
+    // The phone looks at the link itself, so what it shows has to be there first. It only lets this happen soon after the press.
+    await Promise.race([tell, new Promise((ok) => setTimeout(ok, 1500))]);
+    try { await navigator.share({ url }); return false; } catch (e) { return (e as Error).name === "AbortError" ? false : this.copy(url, "Link copied"); }
+  }
 
   // ---- What needs you
   holds = $derived(this.items.filter((i) => i.by === this.me && i.versions[0].hold));
@@ -440,7 +452,7 @@ class Store {
       await this.load();
       if (code?.[1] === "host") { this.code = code[2]; this.screen = "host"; return; }
       if (code?.[1] === "agent") { this.code = code[2]; this.screen = this.me ? "agree" : this.fresh ? "door" : "web"; return; }
-      if (!this.me) { this.screen = !this.fresh && (p === "/signin" || p === "/desktop" || p.startsWith("/a/") || p.startsWith("/share")) ? "web" : this.#front(); return; }
+      if (!this.me) { this.screen = !this.fresh && (p === "/signin" || p === "/desktop" || p.startsWith("/a/") || p.startsWith("/night/") || p.startsWith("/share")) ? "web" : this.#front(); return; }
       if (p === "/desktop" && !desktop) return void (this.screen = "handoff");
       this.screen = "app";
       if (first) this.#backTo();
