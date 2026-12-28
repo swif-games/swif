@@ -85,6 +85,12 @@
     {#if others}<p class="soft">{i.together ? "If you switch, everyone gets a copy, or the save they had before." : "If you switch, everyone shares your save. Theirs are kept, in case you switch back."}</p>{/if}
   </div>{/if}
 
+  {#if i.kind !== "Bot"}<div class="part">
+    <h3>Listed in</h3>
+    <div class="pick" role="group" aria-label="Listed in">{#each [["Game", "Games"], ["App", "Apps"]] as const as [k, t] (k)}<button class={[i.kind === k && "on"]} aria-pressed={i.kind === k} onclick={() => i.kind !== k && store.do("app.edit", { app: i.id, kind: k })}>{t}</button>{/each}</div>
+    <p class="soft">Friends can plan a game night for anything in Games.</p>
+  </div>{/if}
+
   {#if here}<div class="part">
     <h3>Works on</h3>
     <Fits on={i.suits} pick={(k) => store.do("app.edit", { app: i.id, suits: k })} />

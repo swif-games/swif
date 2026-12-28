@@ -308,7 +308,7 @@ export const roomFor = (id: string) => { const a = one<AppRow>("select * from ap
 // ---- Putting things out
 export type Check = { id: string; label: string; state: "ok" | "warn" | "bad" | "skip"; /** For a review: the files it was about, as `readIn` has them. */ of?: string; result?: string; /** How many files it's about. */ n?: number };
 export type Draft = {
-  id: string; group: string; from: "link" | "agent" | "github"; name: string; kind: Kind; suits?: Suits; found: string; what: string; note: string; version?: string; /** It says so in swif.json, so it's on purpose. */ numbered?: boolean;
+  id: string; group: string; from: "link" | "agent" | "github"; name: string; kind: Kind; /** What swif.json says it is, when it does. */ kinded?: Kind; suits?: Suits; found: string; what: string; note: string; version?: string; /** It says so in swif.json, so it's on purpose. */ numbered?: boolean;
   set?: string; host: Host; hosts: string[]; caps: Cap[]; back?: Back; saves: boolean; together: boolean; checks: Check[]; tip?: string; stop?: boolean; /** It has to be built before there's anything to look at. */ build?: boolean; leaks: string[]; /** The ones only its server part has, which friends can't read. */ inside?: string[]; /** What stayed behind, by name. */ left?: string[]; /** What the page doesn't lead to, and only goes along because swif.json says so. */ only?: string[]; /** Pictures, pages and code it doesn't lead to either. */ loose?: string[]; /** What swif.json lists that says nothing. */ wide?: string[]; /** The folder its page is in. */ root?: string;
   /** Nothing in `leaks` is surely a password, so its maker can say these aren't. */ guess?: string[]; /** The ones that aren't. */ okay?: string[]; /** What its maker left out, now or before. One that swif.json asked for has = in front. */ out?: string[]; /** The ones that were in it again this time, and stayed out. */ chose?: string[]; /** What swif.json says to leave out. These are in `left` too. */ leave?: string[];
   /** How it was before anything was left out. */ undo?: { set: string; back?: { set: string }; only?: string[]; loose?: string[]; left?: string[]; out?: string[] }; /** When its maker threw it away. */ dropped?: number;
@@ -371,7 +371,11 @@ export function addVersion(i: Item, g: Group, b: Build, o: { notes: string; via?
 }
 const buildFrom = (d: Draft): Build => ({ set: d.set, hosts: d.hosts, caps: [...(r.allHosts(d).length ? [{ k: "net" as const, text: `Only ${r.list(r.allHosts(d))}` }] : []), ...d.caps.filter((c) => c.k !== "net")], host: d.host, back: d.back });
 /** What swif.json says counts when it's new, so sending the same one again doesn't undo what its maker chose. */
-const suit = (i: ItemDoc, d: Draft) => { if (d.suits && d.suits !== i.suited) i.suits = i.suited = d.suits; };
+const suit = (i: ItemDoc, d: Draft) => {
+  if (d.suits && d.suits !== i.suited) i.suits = i.suited = d.suits;
+  // One from before this was kept may have been called a game by its maker, so "app" only counts once it's news.
+  if (d.kinded && d.kinded !== i.kinded) { if (i.kinded || d.kinded === "Game") i.kind = d.kinded; i.kinded = d.kinded; }
+};
 /** A cover swif drew comes from the name, and a new name shouldn't swap the picture friends know. */
 const redraw = (i: ItemDoc) => { if (!i.pic) i.drawn ??= i.name; };
 /** What its maker said isn't a password isn't asked about again. */
@@ -414,7 +418,7 @@ function sendDraft(me: Who, a: Args) {
     id = `own${token(9)}`;
     /** Null means it was taken off, and nothing means it was left alone. */
     const art = (k: "pic" | "land" | "wide" | "icon" | "mark") => (a[k] === null ? undefined : pic(a[k]) ?? d[k]);
-    const it: ItemDoc = { ...b, name, kind, suits: suits(a.suits) ?? d.suits, suited: d.suits, okay: d.okay, out: d.out, by: me, line: notes, about: notes, versions: [{ v: d.version ?? "1.0", at: now, when: "", notes: "First version.", via: d.via, build: b, review: reviewed(d) }], notes: [], only, pic: art("pic"), land: art("land"), wide: art("wide"), icon: art("icon"), mark: art("mark"), git: d.git, together: d.saves ? a.together ?? d.together : undefined, asking: (r.mustAsk(g, me) && (!only || only.length > 0) && g.members.length > 1) || undefined, fresh: true, made: now };
+    const it: ItemDoc = { ...b, name, kind, suits: suits(a.suits) ?? d.suits, suited: d.suits, kinded: d.kinded, okay: d.okay, out: d.out, by: me, line: notes, about: notes, versions: [{ v: d.version ?? "1.0", at: now, when: "", notes: "First version.", via: d.via, build: b, review: reviewed(d) }], notes: [], only, pic: art("pic"), land: art("land"), wide: art("wide"), icon: art("icon"), mark: art("mark"), git: d.git, together: d.saves ? a.together ?? d.together : undefined, asking: (r.mustAsk(g, me) && (!only || only.length > 0) && g.members.length > 1) || undefined, fresh: true, made: now };
     run("insert into apps values (?, ?, ?, ?, ?, null)", id, g.id, `${slug(name, 40)}-${token(5)}.${apps}`, project, JSON.stringify(it));
     if (like) {
       // The same thing as one they have in another group: what it is stays as it was, and everybody gets this version.
@@ -426,7 +430,7 @@ function sendDraft(me: Who, a: Args) {
         if (d.git) x.i.git = d.git;
         suit(x.i, d); save(x.i); if (project) run("update apps set project = ? where id = ?", project, x.i.id); told(x.g.id);
       }
-      Object.assign(it, same ? now_ : {}, { kin, name: like.name, drawn: like.drawn, kind: like.kind, suits: like.suits, suited: like.suited, line: like.line, about: like.about, pic: it.pic ?? like.pic, land: it.land ?? like.land, wide: it.wide ?? like.wide, icon: it.icon ?? like.icon, mark: it.mark ?? like.mark, git: it.git ?? like.git, askMe: like.askMe, together: like.together ?? it.together });
+      Object.assign(it, same ? now_ : {}, { kin, name: like.name, drawn: like.drawn, kind: like.kind, suits: like.suits, suited: like.suited, kinded: like.kinded, line: like.line, about: like.about, pic: it.pic ?? like.pic, land: it.land ?? like.land, wide: it.wide ?? like.wide, icon: it.icon ?? like.icon, mark: it.mark ?? like.mark, git: it.git ?? like.git, askMe: like.askMe, together: like.together ?? it.together });
       suit(it, d); Object.assign(it.versions[0], { v, build: same ? now_ : b });
       run("update apps set doc = ? where id = ?", JSON.stringify(it), id);
       lend(like, [{ i: { id } as Item }]);
@@ -466,7 +470,7 @@ function makeOne(me: Who, a: Args) {
     dropWaiting(x.i); x.i.kin = kin;
     if (!twin(b, r.buildAt(x.i, r.ver(x.i)))) { addVersion(x.i, x.g, b, { notes: at.notes && at.notes !== "First version." ? at.notes : "Brought up to date.", via: at.via, v, review: at.review }); if (x.i.versions[0].asking) waits.push(x.g.name); }
     if (!itemsIn(x.g.id).some((y) => y.id !== x.i.id && y.name.toLowerCase() === i.name.toLowerCase())) x.i.name = i.name;
-    Object.assign(x.i, { drawn: i.drawn, kind: i.kind, suits: i.suits, suited: i.suited, line: i.line, about: i.about, pic: i.pic, land: i.land, wide: i.wide, icon: i.icon, mark: i.mark, git: i.git, askMe: i.askMe, together: x.i.together ?? i.together });
+    Object.assign(x.i, { drawn: i.drawn, kind: i.kind, suits: i.suits, suited: i.suited, kinded: i.kinded, line: i.line, about: i.about, pic: i.pic, land: i.land, wide: i.wide, icon: i.icon, mark: i.mark, git: i.git, askMe: i.askMe, together: x.i.together ?? i.together });
     save(x.i); run("update apps set project = ? where id = ?", project, x.i.id); told(x.g.id);
   }
   lend(i, more); for (const x of more) lend(x.i, ours); told(g.id);
@@ -536,7 +540,7 @@ function alsoIn(me: Who, a: Args) {
     const v = i.versions.find((x) => x.v === r.ver(i))!, b = v.build, now = Date.now(), to = `own${token(9)}`;
     if (i.host.on === "here" && !b.set) continue;
     if (!i.kin) { i.kin = i.id; save(i); }
-    const it: ItemDoc = { ...b, kin: i.kin, name: i.name, drawn: i.drawn, kind: i.kind, suits: i.suits, suited: i.suited, by: me, line: i.line, about: i.about, versions: [{ v: v.v, at: now, when: "", notes: "First version.", via: v.via, build: b, review: v.review }], notes: [], pic: i.pic, land: i.land, wide: i.wide, icon: i.icon, mark: i.mark, git: i.git, askMe: i.askMe, okay: i.okay, out: i.out, together: i.together, asking: (r.mustAsk(g, me) && g.members.length > 1) || undefined, fresh: true, made: now };
+    const it: ItemDoc = { ...b, kin: i.kin, name: i.name, drawn: i.drawn, kind: i.kind, suits: i.suits, suited: i.suited, kinded: i.kinded, by: me, line: i.line, about: i.about, versions: [{ v: v.v, at: now, when: "", notes: "First version.", via: v.via, build: b, review: v.review }], notes: [], pic: i.pic, land: i.land, wide: i.wide, icon: i.icon, mark: i.mark, git: i.git, askMe: i.askMe, okay: i.okay, out: i.out, together: i.together, asking: (r.mustAsk(g, me) && g.members.length > 1) || undefined, fresh: true, made: now };
     run("insert into apps values (?, ?, ?, ?, ?, null)", to, g.id, `${slug(i.name, 40)}-${token(5)}.${apps}`, one<{ project: string | null }>("select project from apps where id = ?", i.id)?.project ?? null, JSON.stringify(it));
     // What its server part needs was typed in by the same person, for the same code.
     for (const h of all<{ name: string }>("select name from hush where app = ?", i.id)) box.value(to, h.name, box.read(i.id, h.name));
@@ -642,6 +646,7 @@ export const does: Record<string, Does> = {
     for (const x of [{ i, g }, ...others(i)]) {
       // The same name everywhere, unless somebody else already has it there.
       if (a.name !== undefined && x.i !== i && !itemsIn(x.g.id).some((y) => y.id !== x.i.id && y.name.toLowerCase() === i.name.toLowerCase())) { if (x.i.name !== i.name) redraw(x.i); x.i.name = i.name; }
+      if (a.kind === "Game" || a.kind === "App") { x.i.kinded ??= x.i.kind; x.i.kind = a.kind; }
       if (a.suits !== undefined) x.i.suits = suits(a.suits); if (a.askMe !== undefined) x.i.askMe = a.askMe ? true : undefined; if (a.pic !== undefined) x.i.pic = pic(a.pic); if (a.land !== undefined) x.i.land = pic(a.land); if (a.wide !== undefined) x.i.wide = pic(a.wide); if (a.icon !== undefined) x.i.icon = pic(a.icon); if (a.mark !== undefined) x.i.mark = pic(a.mark); if (a.line !== undefined) x.i.line = x.i.about = clean(a.line, 140); save(x.i); told(x.g.id);
     } },
   "app.version": (me, a) => { const { i } = mine(a.app, me), v = i.versions.find((x) => x.v === a.v); if (!v || v.hold || v.asking) nope("That version isn't out yet."); if (v!.gone) nope(`swif only keeps the last ${ROOM.keep} versions, so ${v!.v} isn't here any more.`); for (const o of others(i)) { const x = o.i.versions.find((x) => alike(x.build, v!.build)); if (x && !x.hold && !x.asking && !x.gone && r.ver(o.i) !== x.v) useVersion(me, o.i.id, x.v); } return useVersion(me, i.id, v!.v); },

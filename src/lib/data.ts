@@ -41,6 +41,7 @@ export type Item = Build & {
   /** Shared by somebody who has to ask first. */ asking?: boolean;
   /** Its maker wants more people to have it, and has to ask first. */ wider?: Who[];
   /** Whoever made it, when somebody else looks after it now. */ first?: Who;
+  /** What swif.json said it is last, the same way as `suited`. */ kinded?: Kind;
   /** Unset when nobody has said. */ suits?: Suits; /** What swif.json said last, so what its maker chose stays until that says something new. */ suited?: Suits;
   git?: Git;
   /** Its maker looks over what their agent sends before it goes out. */ askMe?: boolean; /** What its maker has said isn't a password. */ okay?: string[]; /** What its maker left out, which stays out. */ out?: string[];

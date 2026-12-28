@@ -71,8 +71,8 @@
   const ago = $derived(live.when === "Just now" && live.v !== i.versions.at(-1)?.v ? "just updated" : live.when.toLowerCase());
   /** Made for something other than what you're holding. With room for one, that goes first, unless the other needs you. */
   const off = $derived(wrong(i)), both = $derived(w > 330), needs = $derived(["Your turn", "Waiting for approval"].includes(tag));
-  /** Something to play with friends has a button to find a time for it. */
-  const plans = $derived(store.mayPlan(i));
+  /** Something to play with friends has a button to find a time for it, always bottom right. On a small one that leaves room for who, not when. */
+  const plans = $derived(store.mayPlan(i)), tight = $derived(plans && !top && w < 240);
   const here = $derived(store.inNow(i)), inIt = $derived(`${here.length > 2 ? `${here.length} friends are` : `${here.map((x) => people[x].name).join(" and ")} ${here.length > 1 ? "are" : "is"}`} in it now`);
 </script>
 
@@ -87,12 +87,12 @@
     <div class="in" style="{words};--l:{top ? 18 : 15}px">
       <div class="nm" style="max-width:{wide}px;--tall:{one ? 190 : top ? 130 : 84}px">{#if i.mark}<b><Called name={i.name} mark={i.mark} /></b>{:else}<b class="typed" use:fit={{ max: size, min: Math.min(size, top ? 34 : 21), lines: 2, lh: 0.98, text: `${i.name}${size}` }}>{i.name}</b>{/if}</div>
       {#if says}<p class="line">{says}</p>{/if}
-      <p class="who"><Avatar who={i.by} size={22} /><span title={people[i.by].name}><b>{store.nick(i.by)}</b>, {#if store.needsUpdate(i)}<i>update waiting</i>{:else}{ago}{/if}</span></p>
-      {#if top || form === "beside"}<div class={top ? "act" : "act quick"}><Action item={i} size="lg" /></div>{/if}
+      <p class="who"><Avatar who={i.by} size={22} /><span title={people[i.by].name}>{#if tight}{#if store.needsUpdate(i)}<i>update</i>{:else}<b>{store.nick(i.by)}</b>{/if}{:else}<b>{store.nick(i.by)}</b>, {#if store.needsUpdate(i)}<i>update waiting</i>{:else}{ago}{/if}{/if}</span></p>
+      {#if top || form === "beside"}<div class={top ? "act" : "act quick"}><Action item={i} size="lg" />{#if top && plans}<NightButton item={i} corner big />{/if}</div>{/if}
     </div>
   </div>
-  {#if !top && form !== "beside"}<div class="quick at" style="left:{pad}px;right:{pad}px;bottom:{pad - 2}px"><Action item={i} size="sm" /></div>{/if}
-  {#if plans}<div class="cal"><NightButton item={i} corner /></div>{/if}
+  {#if !top && form !== "beside"}<div class="quick at" style="left:{pad}px;right:{plans ? pad + 52 : pad}px;bottom:{pad - 2}px"><Action item={i} size="sm" /></div>{/if}
+  {#if plans && !top}<div class="cal" style="right:{pad}px;bottom:{pad - 2}px"><NightButton item={i} corner /></div>{/if}
 </li>
 
 <style>
@@ -112,8 +112,10 @@
   .tags { position: absolute; z-index: 1; top: 12px; left: 12px; display: flex; gap: 6px; } .tag { background: rgba(5, 8, 14, 0.75); transition: opacity 0.14s; }
   .for { gap: 6px; padding-left: 7px; } @container (max-width: 210px) { .busy .for { padding: 0 6px; } .busy .for span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   em { position: absolute; z-index: 2; top: 10px; right: 10px; padding: 3px; border-radius: 999px; background: rgba(5, 8, 14, 0.75); pointer-events: auto; } em :global(.faces) { display: flex; }
-  .cal { position: absolute; z-index: 3; top: 10px; right: 10px; transition: transform 0.4s var(--ease); } .top .cal { top: 14px; right: 14px; } li:hover .cal, .name:focus-visible ~ .cal { transform: translateY(-3px); } .plans em { top: 14px; right: 58px; } .top.plans em { top: 18px; right: 64px; }
-  @media (max-width: 640px) { .cal, .top .cal { top: 8px; right: 8px; } }
+  .cal { position: absolute; z-index: 3; }
+  .plans:not(.top, .beside) .who { box-sizing: border-box; min-height: 40px; margin-top: 4px; padding-right: 50px; } @media (max-width: 640px) { .plans:not(.top, .beside) .who { min-height: 44px; } }
+  .plans .at :global(.btn) { height: 40px; }
+  .top .act { display: flex; align-items: center; gap: 10px; }
   .quick { opacity: 0; pointer-events: none; transition: opacity 0.2s; } .at { position: absolute; display: flex; } .at :global(.btn) { flex: 1; max-width: 240px; } .says .at :global(.btn) { flex: none; min-width: 128px; }
   /* What it is, on a shade as deep as the words, while the mouse is on it. The cover is only the picture until then. */
   .sub { position: absolute; z-index: 1; inset: 0 0 auto; padding: 13px 12px 72px 16px; opacity: 0; background: linear-gradient(180deg, rgba(5, 8, 14, 0.9), rgba(5, 8, 14, 0.76) calc(100% - 92px), rgba(5, 8, 14, 0.42) calc(100% - 52px), rgba(5, 8, 14, 0)); transition: opacity 0.14s; }
@@ -121,10 +123,6 @@
   .sub .long { font-size: 13.5px; -webkit-line-clamp: 4; line-clamp: 4; }
   .busy .sub { padding-top: 46px; } .busy .sub span { -webkit-line-clamp: 2; line-clamp: 2; } .busy .sub .long { -webkit-line-clamp: 3; line-clamp: 3; }
   @container (min-width: 230px) and (min-height: 300px) { .sub { padding: 16px 18px 92px 16px; } .sub span { font-size: 18px; } .sub .long { font-size: 15px; } .busy .sub { padding: 16px 80px 92px 16px; } .busy .sub span { -webkit-line-clamp: 3; line-clamp: 3; } }
-  /* Clear of the calendar button, and of friends' faces beside it. */
-  .plans .sub { padding-right: 60px; } @container (min-width: 230px) and (min-height: 300px) { .plans .busy .sub { padding-right: 124px; } }
-  /* On a small card the faces go under the button, and what it's made for is only its picture. */
-  @container (max-width: 230px) { .plans em { top: 56px; right: 10px; } .plans .busy .sub { padding: 13px 66px 72px 16px; } .plans .for { padding: 0 6px; } .plans .for span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   @container (max-height: 260px) { .sub span { font-size: 14px; -webkit-line-clamp: 2; line-clamp: 2; } .sub .long { font-size: 13px; -webkit-line-clamp: 3; line-clamp: 3; } }
   li:hover .cover, .name:focus-visible + .cover { transform: translateY(-3px); box-shadow: 0 0 0 1.5px rgba(143, 220, 240, 0.75), 0 0 34px -6px rgba(143, 220, 240, 0.4); }
   .name:focus-visible + .cover { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--cyan); }
@@ -133,6 +131,7 @@
     li:is(:hover, :has(:focus-visible)) { --wait: 90ms; }
     li:is(:hover, :has(:focus-visible)) :is(.quick, .sub) { opacity: 1; } li:is(:hover, :has(:focus-visible)) .sub { transition-duration: 0.22s; } li:is(:hover, :has(:focus-visible)) .sub span { transform: none; }
     li:is(:hover, :has(:focus-visible)) .cover:has(.sub) .tag { opacity: 0; } li:not(.top, .beside):is(:hover, :has(:focus-visible)) .in { transform: translateY(-46px); }
+    li.plans:not(.top, .beside):is(:hover, :has(:focus-visible)) .in { transform: translateY(-36px); }
     li:is(:hover, :has(:focus-visible)) .quick { pointer-events: auto; }
     .quick, .sub, .sub span, .tag, .in { transition-delay: var(--wait, 0s); }
   }

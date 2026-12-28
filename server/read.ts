@@ -260,6 +260,7 @@ function read(raw: Files, o: From, keep: Keep): Draft {
     beat ||= /<canvas|getContext\(|game ?over|high ?scores?\b|best (?:score|time)|personal best|play again/i.test(t);
   }
   d.kind = (["Game", "App"] as Kind[]).find((k) => k.toLowerCase() === String(own.kind).toLowerCase()) ?? (game ? "Game" : "App");
+  if (own.kind && d.kind.toLowerCase() === String(own.kind).toLowerCase()) d.kinded = d.kind;
   d.suits = (["phone", "computer", "both"] as Suits[]).find((k) => k === String(own.suits).toLowerCase().trim());
   d.hosts = [...new Set([...hosts, ...(Array.isArray(own.connects) ? own.connects : []).map((h) => String(h).replace(/^\w+:\/\//, "").split("/")[0].toLowerCase()).filter(hostOk)])].slice(0, 30);
   const caps = new Map<CapKey, Cap>(asks.filter(([k]) => able.has(k)).map(([k, text]) => [k, { k, text }]));
