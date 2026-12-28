@@ -27,17 +27,18 @@ swif does that part. Your AI puts the app in your group's library, and your frie
 - **A library for your group.** Everything you've made, in one place that only people you invite can open.
 - **Sharing by asking.** Tell Claude Code, Codex or another coding AI to put your project on swif. With your approval, updates go straight out, unless the app wants to use something new.
 - **Apps made to be used together.** An app knows each friend by name, and saves things like votes and scores for the whole group. When one person changes something, the others see it straight away.
+- **Game nights.** Pick a game and a few times, and your friends say which ones work. swif settles on the time most of them can make.
 - **More than a page, if you need it.** An app can have a server part in Node or Python, with its own data, live multiplayer and a schedule.
 - **Updates and a way back.** Friends get the new version the next time they open it, and you can go back to an older one.
 - **Feedback.** Friends can say what's wrong or what they'd like. It goes to whoever made the app.
 
-![Movie Night open in swif: four friends voting on a film](docs/pictures/together.webp)
+![Finding a time for Moon Golf: three friends can come on Friday at 8, and one still has to answer](docs/pictures/night.webp)
 
 Every app has an address of its own, apart from swif and from the others. swif asks its maker before an app gets the microphone, camera or location, or connects to other sites. That stops accidents, not somebody determined, so only run apps from people you trust. [How that works](docs/developing.md#how-it-fits-together).
 
 | Everything about an app on one page | An invite is one link |
 |---|---|
-| ![Movie Night's page: open it, give feedback, leave a note, and see what it can use](docs/pictures/app.webp) | ![An invite to Game Night](docs/pictures/invite.webp) |
+| ![Movie Night's page: open it, give feedback, leave a note, and see what it can use](docs/pictures/app.webp) | ![An invite to The Lake House](docs/pictures/invite.webp) |
 
 ## Run it yourself
 
