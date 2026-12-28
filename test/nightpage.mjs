@@ -49,6 +49,10 @@ try {
     await act(dan, "plan.off", { id: L }); for (const x of [Ada, Ben]) await act(x, "plan.heard", { id: L });
   }
 
+  // ---- A game that was added to another one's night
+  await act(dan, "plan.answer", { id, at: { [e3]: [] } }); await dan.go("/"); await dan.press(/game night/i, ".shares"); await dan.p.waitForSelector(".sheet"); ok("the list counts the others in the lineup", (await box(dan)).includes("Moth Race +1 other"), await box(dan)); ok("and doesn't offer what's in it already", !/When should we (try|play) (Dice Jail|Moth Race)/.test(await box(dan)) && !(await dan.p.$('.sheet .which [aria-label="Dice Jail"]'))); await dan.shot("n-lineup");
+  await Ada.go(`/a/${dice}`); await Ada.press(/game night for Dice Jail/); ok("its own page knows which night it's in", await till(async () => (await box(Ada)).includes("Moth Race with Dan")), await box(Ada));
+
   // ---- Settled while somebody has it open, and Play where it doesn't run
   await act(dan, "plan.settle", { id, t: at(4, 20) }); ok("an open window shows the time", await till(async () => (await box(Cleo)).includes("8:00 PM") && (await box(Cleo)).includes("Can you make it?")), await box(Cleo));
   await Ada.p.setViewport({ width: 360, height: 740, isMobile: true, hasTouch: true }); inside((d) => { const x = JSON.parse(d.prepare("select doc from plans where id = ?").get(id).doc), by = x.landed.t - Date.now() + 6e4; x.evenings = x.evenings.map((e) => ({ ...e, times: e.times.map((t) => t - by) })); for (const w of Object.values(x.answers)) for (const k in w.at) w.at[k] = w.at[k].map((t) => t - by); x.landed.t -= by; d.prepare("update plans set doc = ? where id = ?").run(JSON.stringify(x), id); }); await sleep(400);

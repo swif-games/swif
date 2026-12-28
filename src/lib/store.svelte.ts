@@ -375,7 +375,8 @@ class Store {
   ending = "";
   plansIn = (g: string) => this.plans.filter((p) => p.group === g && !p.off);
   going = $derived(this.plansIn(this.group));
-  planOf = (app: string) => this.plans.find((p) => p.app === app && !p.off);
+  /** The game night something is part of: its own, or one it was added to. */
+  planOf = (app: string) => this.plans.find((p) => p.app === app && !p.off) ?? this.plans.find((p) => !p.off && p.games.some((x) => x.app === app));
   asksMe = (p: Plan) => !p.off && !p.failed && !p.started && p.ask.length > 0;
   coming = (p: Plan) => !!p.landed && !!p.times[p.landed]?.includes(this.me);
   openNight(app?: string) { const p = app ? this.planOf(app) : this.going.find((p) => this.asksMe(p)); this.sheet = p ? { kind: "night", plan: p.id } : { kind: "plan", id: app }; }
