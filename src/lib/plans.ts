@@ -13,6 +13,8 @@ export type Plan = {
   mine?: Answer; /** The nights you haven't said yes or no to. */ ask: string[];
   on: boolean; failed: boolean; best?: number; games: { app: string; by: Who }[];
   /** How many friends are still to answer, and how many were asked, without you. */ left: number; all: number; mayEnd: boolean;
+  /** The time it was on before whoever asked moved it, until you've seen that. */ moved?: number; /** It settled on a time you didn't pick, and you haven't said what you make of that. */ miss?: boolean;
+  /** Only for whoever asked: they just locked it in, and can still take that back. */ undo?: boolean;
   /** Only for whoever asked: who hasn't answered, who said not this time, and who can't make the time it settled on. */ wait?: Who[]; no?: Who[]; cant?: Who[];
 };
 
@@ -32,6 +34,8 @@ const bits = (t: number) => { const d = new Date(t), h = d.getHours(), m = d.get
 export const hour = (t: number, under = t) => { const { n, half } = bits(t); return `${n} ${half}${daysTo(t, under) ? ` ${new Date(t).toLocaleDateString("en", { weekday: "short" })}` : ""}`; };
 /** "8:00 PM", for a time that's settled. */
 export const clock = (t: number) => { const { n, half } = bits(t); return `${n.includes(":") ? n : `${n}:00`} ${half}`; };
+/** "Fri 8 PM", for a button. With only room for one of them it's the day, or the time once that's today. */
+export const tiny = (t: number, one = false) => (!one ? `${day(t, true)} ${hour(t)}` : daysTo(t) ? day(t, true) : hour(t));
 const or = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} or ${l.at(-1)}`);
 /** "7, 8 or 9 PM" */
 export const hours = (l: number[]) => or(l.map((t, k) => { const next = l[k + 1]; return next && bits(next).half === bits(t).half && !daysTo(next, t) && !daysTo(t, l[0]) ? bits(t).n : hour(t, l[0]); }));

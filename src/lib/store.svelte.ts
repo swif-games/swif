@@ -337,7 +337,8 @@ class Store {
     const say = (key: string, text: string, more: string) => ({ key: `night ${p.id} ${key}`, group: p.group, text, more, go: `/night/${p.id}`, icon: i?.icon });
     if (p.gone || !i) return [say("off", `Game night for ${p.gone} is off`, "The game was taken out.")];
     if (p.off) return [say("off", `${i.name} is called off`, `${who} called it off.`)];
-    if (p.landed) return !this.coming(p) && !this.asksMe(p) ? [{ ...say(`at ${p.landed}`, "", ""), quiet: true }] : [say(`at ${p.landed}`, `${i.name} is on, ${onDay(p.landed)} at ${clock(p.landed)}`, `${(p.times[p.landed] ?? []).length} people are coming.`), ...(p.started && this.coming(p) ? [say("now", `Time for ${i.name}`, "It's starting now.")] : [])];
+    if (p.landed && p.moved && !p.started) return [{ ...say(`at ${p.landed}`, "", ""), quiet: true }, say(`moved ${p.moved} ${p.landed}`, `${i.name} moved to ${onDay(p.landed)} at ${clock(p.landed)}`, p.miss ? "That's not one of the times you picked." : "It's a new time, so check you can still come.")];
+    if (p.landed) return !this.coming(p) && !this.asksMe(p) ? [{ ...say(`at ${p.landed}`, "", ""), quiet: true }] : [say(`at ${p.landed}`, `${i.name} is on, ${onDay(p.landed)} at ${clock(p.landed)}`, p.miss ? "That's not one of the times you picked." : `${(p.times[p.landed] ?? []).length} people are coming${this.coming(p) ? ", you included." : ". Can you?"}`), ...(p.started && this.coming(p) ? [say("now", `Time for ${i.name}`, "It's starting now.")] : [])];
     if (p.by === this.me && p.failed) return [say("none", `No time suits enough people for ${i.name}`, "You can try other nights.")];
     const asks = p.evenings.filter((e) => p.ask.includes(e.id)), ideas = p.mine || p.by === this.me ? asks.filter((e) => e.by) : [];
     if (ideas.length) return ideas.map((e) => say(e.id, `${people[e.by!]?.name} suggests ${onDay(firstOf(e, p.offer))} for ${i.name}`, "Can you make it?"));

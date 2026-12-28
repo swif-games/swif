@@ -1,6 +1,11 @@
+<script lang="ts" module>
+  /** What each page last said, so opening it again shows that while it asks. */
+  const last: Record<string, unknown> = {};
+</script>
+
 <script lang="ts">
   // What your apps take up, or a group's for its owner: one bar for all of them, and what's big inside each.
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { get } from "../lib/api";
   import { people, type Who } from "../lib/data";
   import { store } from "../lib/store.svelte";
@@ -14,8 +19,9 @@
   const COLORS = ["#9b7bff", "#ff8a6b", "#7eeabf", "#f2c14e", "#8fdcf0"], REST = "#6a7180";
   const called: Record<string, string> = { sound: "Music and sound", pic: "Pictures", video: "Video", model: "3D models", code: "Code" };
   const how: Record<string, string> = { sound: "sounds saved as MP3 or Ogg", pic: "pictures as WebP", video: "video as WebM or MP4" };
-  let use = $state<Use>(), bad = $state(""), open = $state<string>(), top = $state<HTMLElement>(), list = $state<HTMLElement>();
-  const load = () => { bad = ""; get<Use>(group ? `usage?group=${group}` : "usage").then((x) => (use = x), (e) => (bad = e.message)); };
+  const key = untrack(() => `${store.me} ${group ?? ""}`);
+  let use = $state(last[key] as Use | undefined), bad = $state(""), open = $state<string>(), top = $state<HTMLElement>(), list = $state<HTMLElement>();
+  const load = () => { bad = ""; get<Use>(group ? `usage?group=${group}` : "usage").then((x) => (last[key] = use = x), (e) => (bad = e.message)); };
   load();
   const mb = (n: number) => (n >= 1e7 ? `${Math.round(n / 1e6)} MB` : n >= 1e5 ? `${(n / 1e6).toFixed(1).replace(".0", "")} MB` : n ? "Under 0.1 MB" : "0 MB");
   const left = $derived(use?.room ? Math.max(0, use.room.apps - use.size) : 0), tight = $derived(!!use?.room && left < use.room.apps * 0.1);
@@ -60,6 +66,7 @@
       {#if store.ai}<div><h4>AI features</h4>{#if store.ai.on}<div class="thin"><i style="width:{store.ai.used}%"></i></div><p>{store.ai.used >= 100 ? "Used up. It's back on the 1st." : `${store.ai.used}% used this month. It starts over on the 1st.`}</p>{:else}<p>Off</p>{/if}</div>{/if}
       <div><h4>Saved data</h4><div class="thin"><i style="width:{Math.min(100, (use.saved / use.room.saved) * 100)}%"></i></div><p>{mb(use.saved)} of {mb(use.room.saved)}, from people using your apps.</p></div>
     </section>{/if}
+  {:else}<div class="wait" role="status" aria-label="Adding it up"><i class="big"></i><div class="bar"><i style="flex:1"></i></div>{#each { length: 3 } as _, k (k)}<i class="line"></i>{/each}</div>
   {/if}
 {/if}
 
@@ -71,6 +78,8 @@
   em { flex: none; width: 8px; height: 8px; border-radius: 50%; }
   .apps { margin: -8px -10px; } .apps li + li { border-top: 1px solid var(--line); } .apps button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 42px; padding: 0 10px; border-radius: 10px; transition: background 0.15s; } .apps button:hover { background: rgba(240, 236, 220, 0.05); } .apps button:focus-visible { outline-offset: -2px; }
   .apps b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .apps :global(svg) { flex: none; color: var(--text-3); }
+  /* Only when it takes long enough to notice. */
+  .wait { display: grid; gap: 16px; animation: show 0.25s 0.15s backwards; } .wait > i { display: block; border-radius: 8px; background: rgba(240, 236, 220, 0.07); } .wait > .big { width: 150px; height: 28px; } .wait .line { height: 44px; } @keyframes show { from { opacity: 0; } }
   section { padding-top: 18px; border-top: 1px solid var(--line); } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: auto; } .lone { grid-template-columns: 1fr; } .two p { margin-top: 8px; font-size: 13px; line-height: 1.45; }
   /* A group's, with who made each one. */
   .tall button { min-height: 62px; } .tall small { display: block; overflow: hidden; text-overflow: ellipsis; font: 13px/1.35 var(--body); color: var(--text-2); } .apps.one { margin: 0; padding-top: 8px; border-top: 1px solid var(--line); } .one button { padding: 0; }

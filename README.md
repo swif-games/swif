@@ -27,7 +27,7 @@ swif does that part. Your AI puts the app in your group's library, and your frie
 - **A library for your group.** Everything you've made, in one place that only people you invite can open.
 - **Sharing by asking.** Tell Claude Code, Codex or another coding AI to put your project on swif. With your approval, updates go straight out, unless the app wants to use something new.
 - **Apps made to be used together.** An app knows each friend by name, and saves things like votes and scores for the whole group. When one person changes something, the others see it straight away.
-- **Game nights.** Pick a game and a few times, and your friends say which ones work. swif settles on the time most of them can make.
+- **Game nights.** Pick a game and a few times, and your friends say which ones work. swif settles on the time most of them can make, or you lock one in.
 - **More than a page, if you need it.** An app can have a server part in Node or Python, with its own data, live multiplayer and a schedule.
 - **Updates and a way back.** Friends get the new version the next time they open it, and you can go back to an older one.
 - **Feedback.** Friends can say what's wrong or what they'd like. It goes to whoever made the app.

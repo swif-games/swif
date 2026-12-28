@@ -46,6 +46,8 @@ export async function heft() {
   heard = Date.now();
   try { const x = await ask("GET", "/sizes", undefined, {}, 4000); if (x.status === 200) for (const [k, n] of Object.entries(said(x))) held.set(k, Number(n) || 0); } catch { heard = 0; }
 }
+/** The same for a page somebody's looking at. When the box is slow to answer, it's what it last said, and the new numbers are there the next time. */
+export const soon = () => Promise.race([heft(), new Promise<void>((ok) => setTimeout(ok, 200))]);
 /** A copy of what it has saved, so trying an update can't spoil the real thing. */
 export const copyFor = (app: string) => { tell(`${app}.try`, `/from/${app}.try/${app}`); return `${app}.try`; };
 

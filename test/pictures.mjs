@@ -38,7 +38,7 @@ const soon = nights().slice(1), on = (d, ...h) => h.map((x) => moment(soon.find(
 const { plan } = await act(Theo, "plan.start", { app: golf, evenings: asked }), seenBy = async (x) => (await x.ask("me")).plans.find((p) => p.id === plan);
 for (const [x, times] of [[Rae, [[], [0, 1], []]], [Sam, [[1], [1, 2], []]]]) { const p = await seenBy(x); await act(x, "plan.answer", { id: plan, at: Object.fromEntries(p.evenings.map((e, k) => [e.id, times[k].map((i) => e.times[i])])) }); }
 { const p = await seenBy(Theo); ok("the night is on, and not settled", p.on && !p.landed && p.left === 1, JSON.stringify(p)); }
-await Theo.go(`/night/${plan}`); await Theo.sees("Still to answer"); await take(Theo, "night.webp", 1440, 780);
+await Theo.go(`/night/${plan}`); ok("it can be locked in", await Theo.sees("Lock in Friday at 8 PM")); await take(Theo, "night.webp", 1440, 780);
 const { code } = await act(maya, "group.link", { group: g, on: true }), kim = await s.person("Kim"); await kim.go(`/j/${code}`); await kim.sees("Have an account on");
 // It names the address you're at, which is this computer here.
 await kim.p.evaluate(() => { const q = document.querySelector("#before"); q.textContent = q.textContent.replace(location.hostname, "example.com"); });

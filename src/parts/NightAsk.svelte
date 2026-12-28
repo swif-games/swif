@@ -9,6 +9,8 @@
   import NightTop from "./NightTop.svelte";
   let { game }: { /** From the sidebar there's none yet, so it asks which. */ game?: string } = $props();
   const free = $derived(store.playable.filter((i) => !store.planOf(i.id)).sort((a, b) => Number(b.by === store.me) - Number(a.by === store.me)));
+  /** What has a time goes first, soonest on top. */
+  const coming = $derived([...store.going].sort((a, b) => (a.landed ?? Infinity) - (b.landed ?? Infinity) || 0));
   /** It keeps the one it opened on, whatever else comes in. */
   let picked = $state<string | undefined>(untrack(() => free[0]?.id)), asking = $state(false);
   const id = $derived(game ?? (picked && store.find(picked) ? picked : free[0]?.id)), i = $derived(id ? store.find(id) : undefined);
@@ -33,7 +35,7 @@
 
 {#if i}<NightTop id={i.id}>When should we {i.by === store.me ? "try" : "play"} {i.name}?</NightTop>{:else}<h2>Game nights</h2>{/if}
 {#if !game && store.going.length}<div class="group"><p class="label">Coming up</p>
-  <ul>{#each store.going as p (p.id)}{@const x = store.find(p.app)}{#if x}<li><button class="row" onclick={() => (store.sheet = { kind: "night", plan: p.id })}><AppIcon id={p.app} size={30} /><b>{x.name}</b><span>{p.landed ? `${day(p.landed, true)}, ${clock(p.landed)}` : store.asksMe(p) ? "Answer" : p.failed ? "No time suits" : "Finding a time"}</span></button></li>{/if}{/each}</ul></div>{/if}
+  <ul>{#each coming as p (p.id)}{@const x = store.find(p.app)}{#if x}<li><button class="row" onclick={() => (store.sheet = { kind: "night", plan: p.id })}><AppIcon id={p.app} size={30} /><b>{x.name}</b><span>{p.landed ? `${day(p.landed, true)}, ${clock(p.landed)}` : store.asksMe(p) ? "Answer" : p.failed ? "No time suits" : "Finding a time"}</span></button></li>{/if}{/each}</ul></div>{/if}
 {#if i}
   {#if !game && free.length > 1}<div class="group"><p class="label">Which game</p><div class="which" role="group" aria-label="Which game">{#each free as x (x.id)}<button aria-label={x.name} aria-pressed={x.id === id} onclick={() => (picked = x.id)}><NightPic id={x.id} /></button>{/each}</div></div>{/if}
   <div class="group"><p class="label">Which nights</p><div class="pick four" role="group" aria-label="Which nights">{#each list as n (n)}<button class={[nights.includes(n) && "on"]} aria-pressed={nights.includes(n)} onclick={() => (chosen = flip(nights, n))}>{day(moment(n, 20), true)}</button>{/each}</div></div>

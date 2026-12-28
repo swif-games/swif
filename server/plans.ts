@@ -11,8 +11,13 @@ const LASTS = 3 * HOUR;
 
 export type PlanDoc = {
   by: Who; app: string; made: number; evenings: Evening[]; answers: Record<Who, Answer>; games: { app: string; by: Who }[];
-  /** The time it settled on, and when. For a minute after, a changed answer can still move it. */ landed?: { t: number; at: number };
+  /** The time it settled on, and when. For a minute after, a changed answer can still move it. */ landed?: Landed;
   /** Called off, and who has seen that. */ off?: { by: Who; at: number; seen: Who[]; /** What the game was called, when it was taken out and that ended it. */ gone?: string };
+};
+type Landed = {
+  t: number; at: number;
+  /** When whoever asked locked it in, and what it was before that, for taking it back. */ set?: number; back?: Omit<Landed, "back">;
+  /** The time it was on before it was moved. */ was?: number; /** Who has seen this time, and said something about it if it didn't suit them. */ heard?: Who[];
 };
 type Row = { id: string; grp: string; doc: string };
 
@@ -32,6 +37,10 @@ function settle(d: PlanDoc, people: Who[], now: number) {
   const t = reckon({ ...d, people }, now).landed;
   if (t !== d.landed?.t) d.landed = t ? { t, at: now } : undefined;
 }
+/** Locked in a moment ago, so it can be taken back. */
+const fresh = (d: PlanDoc, now: number) => !!d.landed?.set && now - d.landed.set < MINUTE && d.landed.t > now;
+/** Somebody has seen the time it's on now. */
+const heard = (d: PlanDoc, me: Who) => { if (d.landed && !d.landed.heard?.includes(me)) d.landed.heard = [...(d.landed.heard ?? []), me]; };
 const last = (d: PlanDoc) => Math.max(...d.evenings.flatMap((e) => e.times));
 /** Whether there's nothing left of it to show. */
 const over = (d: PlanDoc, now: number) => (!d.off && !here(d.app)) || now > (d.landed ? d.landed.t + LASTS : last(d));
@@ -64,7 +73,7 @@ Object.assign(does, {
     told(g.id); return { plan: id };
   },
   "plan.answer": (me: Who, a: Record<string, unknown>) => {
-    const { id, d, g, people } = plan(a.id, me), now = Date.now(), sent = (a.at && typeof a.at === "object" ? a.at : {}) as Record<string, unknown>;
+    const { id, d, g, people } = plan(a.id, me), now = Date.now(), was = d.landed?.t, sent = (a.at && typeof a.at === "object" ? a.at : {}) as Record<string, unknown>;
     if (a.no) { if (d.by === me) nope("It's your game night. You can call it off instead."); d.answers[me] = { at: {}, no: true }; }
     else {
       const at = { ...d.answers[me]?.at };
@@ -78,14 +87,25 @@ Object.assign(does, {
       if (!Object.keys(at).length) nope("Say yes or no to a night first.");
       d.answers[me] = { at };
     }
-    settle(d, people, now); save(id, d); told(g.id);
+    settle(d, people, now); if (was && d.landed?.t === was) heard(d, me); save(id, d); told(g.id);
   },
-  /** Whoever asked doesn't have to wait for everybody. */
+  /** Whoever asked doesn't have to wait for everybody, and can move it to another time that was offered. */
   "plan.settle": (me: Who, a: Record<string, unknown>) => {
     const { id, d, g, people } = plan(a.id, me), now = Date.now(), t = Number(a.t); if (d.by !== me) nope("Only whoever asked can do that.", 403);
-    if (final(d, now)) nope("The time is settled already.");
+    if (d.landed && d.landed.t <= now) nope("It has started already."); if (d.landed?.t === t && final(d, now)) return;
     if (t <= now || (reckon({ ...d, people }, now).here[t]?.length ?? 0) < ENOUGH) nope("Not enough people can make that time.");
-    d.landed = { t, at: 0 }; save(id, d); told(g.id);
+    const { back: _, ...back } = d.landed ?? { t: 0, at: 0 };
+    d.landed = { t, at: 0, set: now, heard: [me], ...(back.t ? { back } : {}), ...(back.t && back.t !== t ? { was: back.t } : {}) }; save(id, d); told(g.id);
+  },
+  /** Takes back locking it in: to the time it was on before, or to still being open. */
+  "plan.undo": (me: Who, a: Record<string, unknown>) => {
+    const { id, d, g, people } = plan(a.id, me), now = Date.now(), x = d.landed; if (d.by !== me) nope("Only whoever asked can do that.", 403);
+    // The button is there for a minute, and a press right at the end of that still counts.
+    if (!x?.set || x.t <= now || now - x.set > MINUTE + 3e4) return nope("It's too late to undo that. You can change the time instead.");
+    const seen = (x.heard ?? []).filter((w) => w !== me), to = x.back;
+    // Friends who already saw the new time hear that it's back. For everybody else, nothing happened.
+    d.landed = !to || to.t <= now ? undefined : to.t === x.t || !seen.length ? to : { ...to, was: x.t, heard: people.filter((w) => !seen.includes(w)) };
+    settle(d, people, now); save(id, d); told(g.id);
   },
   "plan.game": (me: Who, a: Record<string, unknown>) => {
     const { id, d, g, people } = plan(a.id, me), had = d.games.find((x) => x.app === a.app);
@@ -105,7 +125,7 @@ Object.assign(does, {
   },
   "plan.heard": (me: Who, a: Record<string, unknown>) => {
     const row = one<Row>("select * from plans where id = ?", String(a.id)); if (!row) return; const { id, d, grp } = read(row); inGroup(grp, me);
-    if (d.off && !d.off.seen.includes(me)) { d.off.seen.push(me); save(id, d); told(grp); }
+    if (d.off ? !d.off.seen.includes(me) : d.landed?.was && !d.landed.heard?.includes(me)) { if (d.off) d.off.seen.push(me); else heard(d, me); save(id, d); told(grp); }
   },
 });
 /** They said yes to the time it settled on, or to any of them while it hadn't. */
@@ -122,10 +142,13 @@ export function plansFor(me: Who, g: Group, items: Item[], now = Date.now()): Pl
     const { [me]: _, ...rest } = d.answers, without = reckon({ ...d, people, answers: rest }, now), firm = final(d, now);
     const open = done ? { [done.id]: [d.landed!.t] } : x.open, offer: Record<string, number[]> = firm ? { [done!.id]: [d.landed!.t] } : Object.fromEntries(Object.entries(without.open).filter(([, l]) => l.length));
     const wait = done ? unsaid(people, d.answers, done.id) : x.waiting, no = people.filter((w) => d.answers[w] && !wait.includes(w) && (d.answers[w].no || !Object.values(d.answers[w].at).some((l) => l.length)));
+    // It settled without the time they picked. They hear that once, and somebody who said not this time doesn't.
+    const some = !!my && !my.no && Object.values(my.at).some((l) => l.length), knows = !!d.landed?.heard?.includes(me), miss = !!done && some && !!my.at[done.id] && !x.here[d.landed!.t].includes(me) && !knows;
+    const moved = !knows && some && !miss ? d.landed?.was : miss && Object.values(my!.at).some((l) => l.includes(d.landed!.was!)) ? d.landed!.was : undefined;
     return [{
-      ...head, firm, started: !!d.landed && d.landed.t <= now, evenings: d.evenings, times: x.here, open, offer, mine: my, on: x.on || !!d.landed, failed: !d.landed && x.failed, best: x.best, left: wait.filter((w) => w !== me).length, all: people.length - 1,
-      ask: my?.no ? [] : Object.keys(done ? open : offer).filter((e) => !my?.at[e]), games: d.games.filter((y) => items.some((z) => z.id === y.app)), mayEnd: d.by === me || r.runs(g, me),
-      ...(d.by === me ? { wait, no, cant: done ? people.filter((w) => !wait.includes(w) && !no.includes(w) && !x.here[d.landed!.t].includes(w)) : [] } : {}),
+      ...head, ...(moved ? { moved } : {}), ...(miss ? { miss } : {}), firm, started: !!d.landed && d.landed.t <= now, evenings: d.evenings, times: x.here, open, offer, mine: my, on: x.on || !!d.landed, failed: !d.landed && x.failed, best: x.best, left: wait.filter((w) => w !== me).length, all: people.length - 1,
+      ask: my?.no ? [] : Object.keys(done ? open : offer).filter((e) => !my?.at[e] || miss), games: d.games.filter((y) => items.some((z) => z.id === y.app)), mayEnd: d.by === me || r.runs(g, me),
+      ...(d.by === me ? { undo: fresh(d, now), wait, no, cant: done ? people.filter((w) => !wait.includes(w) && !no.includes(w) && !x.here[d.landed!.t].includes(w)) : [] } : {}),
     }];
   });
 }
@@ -136,7 +159,7 @@ export function calendar(id: unknown, me: Who) {
   const at = (t: number) => new Date(t).toISOString().replace(/[-:]|\.\d+/g, ""), text = (s: string) => s.replace(/[\\;,]/g, "\\$&").replace(/\s+/g, " "), title = `${i.name} with ${g.name}`;
   // A line in one of these holds 75 bytes, and the rest goes on the next, after a space.
   const fold = (l: string) => { const out = [""]; for (const c of l) { if (Buffer.byteLength(out.at(-1)! + c) > 73) out.push(" "); out[out.length - 1] += c; } return out.join("\r\n"); };
-  return { name: title, text: ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//swif//game night//EN", "BEGIN:VEVENT", `UID:${String(id)}@swif`, `DTSTAMP:${at(Date.now())}`, `DTSTART:${at(d.landed.t)}`, `DTEND:${at(d.landed.t + 2 * HOUR)}`, `SUMMARY:${text(title)}`, "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${text(title)}`, "TRIGGER:-PT1H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].map(fold).join("\r\n") };
+  return { name: title, text: ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//swif//game night//EN", "BEGIN:VEVENT", `UID:${String(id)}@swif`, /* Always higher, so a calendar that has it already takes the new time. */ `SEQUENCE:${Math.max(0, Math.floor((Date.now() - d.made) / 1000))}`, `DTSTAMP:${at(Date.now())}`, `DTSTART:${at(d.landed.t)}`, `DTEND:${at(d.landed.t + 2 * HOUR)}`, `SUMMARY:${text(title)}`, "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${text(title)}`, "TRIGGER:-PT1H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].map(fold).join("\r\n") };
 }
 
 /** Time moves these along too: they settle, start and end by themselves, and open pages hear about it. */
@@ -152,7 +175,7 @@ export function tick(now = Date.now()) {
     // Whoever asked can't open the game any more. While there's no time yet, it goes with them.
     if (!people.includes(d.by) && !final(d, now)) return drop();
     const was = JSON.stringify(d.landed); settle(d, people, now); if (JSON.stringify(d.landed) !== was) save(id, d);
-    const x = reckon({ ...d, people }, now), looks = JSON.stringify([d.landed?.t, final(d, now), !!d.landed && d.landed.t <= now, x.open, x.best]);
+    const x = reckon({ ...d, people }, now), looks = JSON.stringify([d.landed?.t, final(d, now), fresh(d, now), !!d.landed && d.landed.t <= now, x.open, x.best]);
     if (shown.has(id) ? shown.get(id) !== looks : JSON.stringify(d.landed) !== was) told(grp); shown.set(id, looks);
   }); } catch (e) { console.error(new Date().toISOString(), "game night", row.id, e); }
 }

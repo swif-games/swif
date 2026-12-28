@@ -5,7 +5,7 @@
   import { people, type Who } from "../lib/data";
   import { land } from "../lib/focus";
   import { ms } from "../lib/motion";
-  import { clock, day, firstOf, hour, hours, HOURS, moment, nights as next, onDay, type Plan } from "../lib/plans";
+  import { clock, day, ENOUGH, firstOf, hour, hours, HOURS, moment, nights as next, onDay, type Plan } from "../lib/plans";
   import { store } from "../lib/store.svelte";
   import Action from "./Action.svelte";
   import Avatar from "./Avatar.svelte";
@@ -47,12 +47,29 @@
 
   // ---- Waiting for the rest
   let look = $state("");
-  const shown = $derived(p.evenings.find((e) => e.id === look && p.open[e.id]?.length) ?? p.evenings.find((e) => p.best && e.times.includes(p.best)) ?? p.evenings.find((e) => p.open[e.id]?.length) ?? p.evenings[0]);
-  const left = $derived(p.evenings.filter((e) => p.open[e.id]?.length));
+  const shown = $derived(p.evenings.find((e) => e.id === look && !shutOut(e)) ?? p.evenings.find((e) => (p.landed ?? p.best) && e.times.includes((p.landed ?? p.best)!)) ?? p.evenings.find((e) => p.open[e.id]?.length) ?? p.evenings[0]);
   const most = (e: Plan["evenings"][number]) => Math.max(0, ...e.times.map((t) => p.times[t]?.length ?? 0));
-  const or = (l: string[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} or ${l.at(-1)}`);
+
+  // ---- Locking it in, for whoever asked. Any time that was offered will do, as long as two can make it
+  let want = $state<number | null>(null), shifting = $state(false);
+  const moving = $derived(shifting && own && !!p.landed && !p.started);
+  const fits = (t: number) => t > now && (p.times[t]?.length ?? 0) >= ENOUGH;
+  const choosing = $derived(own && !p.failed && (p.landed ? moving : !asking && p.on)), may = $derived(p.evenings.flatMap((e) => e.times).filter(fits));
+  const lock = $derived(!choosing ? undefined : want !== null && fits(want) ? want : p.landed ?? p.best);
+  /** Another night picks the time most can make there. */
+  const night = (e: Plan["evenings"][number]) => { look = e.id; const l = e.times.filter(fits); if (choosing && l.length) want = l.reduce((a, t) => (p.times[t].length > p.times[a].length ? t : a)); };
+  const at = (t: number) => `${onDay(t)} at ${hour(t)}`, At = (t: number) => `${day(t)} at ${hour(t)}`;
+  const shutOut = (e: Plan["evenings"][number]) => (choosing ? !e.times.some(fits) : !p.open[e.id]?.length);
+  const all_ = $derived(p.wait?.filter((w) => w !== store.me).map((w) => people[w]?.name) ?? []);
+  const waits = $derived(!all_.length ? "" : all_.length > 3 ? `${all_.slice(0, 2).join(", ")} and ${all_.length - 2} others haven't answered yet` : `${all_.length > 1 ? `${all_.slice(0, -1).join(", ")} and ${all_.at(-1)} haven't` : `${all_[0]} hasn't`} answered yet`);
+  const tie = $derived(p.evenings.some((e) => e.times.some((t) => t !== p.best && t > now && p.best && p.times[t]?.length === p.times[p.best]?.length)));
+  const settle = async () => { if (await ask("plan.settle", { t: lock })) { shifting = false; want = null; look = ""; } };
+  const change_ = () => { want = null; look = ""; shifting = true; };
 
   // ---- Settled
+  /** The time it was on before it moved. Opening this is seeing it, so it's only said here once more. */
+  let from = $state<number>();
+  $effect(() => { if (p.landed && p.moved) { from = p.moved; if (!p.miss) void store.do("plan.heard", { id: p.id }); } });
   const coming = $derived(p.landed ? (p.times[p.landed] ?? []) : []), am = $derived(coming.includes(store.me)), it = $derived(p.evenings.find((e) => p.landed && e.times.includes(p.landed)));
   const come = (yes: boolean) => answer({ at: { [it!.id]: yes ? [...(p.mine?.at[it!.id] ?? []), p.landed] : [] } });
 
@@ -70,17 +87,24 @@
 {#snippet pills(from: number[], on: number[], pick: (t: number) => void, under: number)}<div class="from"><span>Times that work</span><div class="pick" style="--n:{Math.min(5, Math.max(3, from.length))}" role="group" aria-label="Times that work">{#each from as t (t)}<button class={[on.includes(t) && "on"]} aria-pressed={on.includes(t)} onclick={() => pick(t)}>{hour(t, under)}</button>{/each}</div></div>{/snippet}
 {#snippet track(label: string, who: Who[] | undefined)}{#if who?.length}<p class="track"><span>{label}</span>{@render faces(who)}<small>{who.map((w) => people[w]?.name).join(", ")}</small></p>{/if}{/snippet}
 
-<NightTop id={p.app} tall={!!p.landed}>
-  {#if p.landed}<span class="day">{day(p.landed)}</span><span class="clock">{clock(p.landed)}</span>
+{#snippet board()}{#if p.evenings.length}<div class="nights" role="group" aria-label="Nights" style="--n:{Math.min(4, p.evenings.length)}">{#each p.evenings as e (e.id)}{@const n = most(e)}{@const out = shutOut(e)}<button class={[(out || (!p.landed && !p.open[e.id]?.length)) && "out"]} aria-pressed={e === shown} disabled={out} onclick={() => night(e)}><b>{day(firstOf(e, p.open), true)}</b>{#if n}<small>{n} can come</small>{/if}</button>{/each}</div>
+  <ul class="times">{#each shown.times as t (t)}{@const out = p.landed ? !fits(t) : !p.open[shown.id]?.includes(t)}{@const top = !p.landed && p.on && t === p.best}<li class={[out && "out", (choosing ? t === lock : top) && "best"]}>{#snippet inside()}<b>{hour(t, firstOf(shown, p.open))}</b>{@render faces(p.times[t] ?? [])}{#if top}<i>Winning</i>{:else if t === p.landed}<i>Now</i>{/if}{/snippet}
+    {#if choosing && fits(t)}<button aria-pressed={t === lock} onclick={() => (want = t)}>{@render inside()}</button>{:else}<div>{@render inside()}</div>{/if}</li>{/each}</ul>{/if}{/snippet}
+
+<NightTop id={p.app} tall={!!p.landed && !moving}>
+  {#if p.landed && moving}Change the time
+  {:else if p.landed}<span class="game">{game.name}</span><span class="day">{day(p.landed)}</span><span class="clock">{clock(p.landed)}</span>
   {:else if late}{late.by ? people[late.by]?.name : ""} suggests {onDay(firstOf(late, p.offer))}. Can you make it?
   {:else if asking && !own}When can you {test ? "try" : "play"} {game.name} with {asker}?
   {:else}{own ? `When should we ${test ? "try" : "play"} ${game.name}?` : `${game.name} with ${asker}`}{/if}
 </NightTop>
 
-{#if p.landed}
+{#if p.landed && moving}{@render board()}
+{:else if p.landed}
   <div class="who">{@render faces(coming, 32)}<b>{coming.length === 1 ? "1 person is" : `${coming.length} people are`} coming</b></div>
-  {#if p.ask.length && it}<div class="ask"><div class="line"><b>Can you make it?</b><span class="yn"><button disabled={busy} onclick={() => come(false)}>No</button><button disabled={busy} onclick={() => come(true)}>Yes</button></span></div></div>
-  {:else if !am}<p class="soft">{own ? "You said you can't make this one." : p.mine?.no ? "No problem. Catch the next one." : "That's not a time you picked."} <button class="link" disabled={busy} onclick={() => come(true)}>Actually, I can come</button></p>
+  {#if from && from !== p.landed && am}<p class="soft">It was {at(from)}. Added it to your calendar? Change it there too.</p>{/if}
+  {#if p.ask.length && it}{#if p.miss}<p class="soft">{from && from !== p.landed ? `It was ${at(from)}. The new time isn't` : "That's not"} one you picked.</p>{/if}<div class="ask"><div class="line"><b>Can you make it?</b><span class="yn"><button disabled={busy} onclick={() => come(false)}>No</button><button disabled={busy} onclick={() => come(true)}>Yes</button></span></div></div>
+  {:else if !am}<p class="soft">{own ? "You said you can't make this one." : p.mine?.no ? "No problem. Catch the next one." : "You're not down for this one."} <button class="link" disabled={busy} onclick={() => come(true)}>Actually, I can come</button></p>
   {:else if !own}<p class="soft"><button class="link" disabled={busy} onclick={() => come(false)}>I can't come after all</button></p>{/if}
 {:else if asking}
   {#if !late}<p class="hint">{own ? "Your friends suggested more nights." : "Say yes to any night you can make."}</p>{/if}
@@ -94,34 +118,35 @@
   {#if first && allNo && mayIdea && others.length}<div class="group"><p class="label">Another night instead?</p><div class="pick four" role="group" aria-label="Another night instead?">{#each others as n (n)}<button class={[idea === n && "on"]} aria-pressed={idea === n} onclick={() => (idea = idea === n ? null : n)}>{day(moment(n, 20), true)}</button>{/each}</div>
     {#if idea !== null}{@render pills(HOURS.map((h) => moment(idea!, h)), ideaHours.map((h) => moment(idea!, h)), (t) => (ideaHours = flip(ideaHours, new Date(t).getHours())), moment(idea, 18))}{/if}</div>{/if}
 {:else}
-  <p class={["say", p.on && "on"]} aria-live="polite">{p.failed ? "No time suits enough people." : !p.on ? "It's on once 2 of you can come" : left.length > 1 ? `It's on, ${or(left.map((e) => onDay(firstOf(e, p.open))))}` : `It's on ${onDay(firstOf(left[0], p.open))}, at ${hours(p.open[left[0].id])}`}</p>
-  {#if p.evenings.length}<div class="nights" role="group" aria-label="Nights" style="--n:{Math.min(4, p.evenings.length)}">{#each p.evenings as e (e.id)}{@const n = most(e)}{@const out = !p.open[e.id]?.length}<button class={[out && "out"]} aria-pressed={e === shown} disabled={out} onclick={() => (look = e.id)}><b>{day(firstOf(e, p.open), true)}</b>{#if n}<small>{n} can come</small>{/if}</button>{/each}</div>
-  <ul class="times">{#each shown.times as t (t)}{@const out = !p.open[shown.id]?.includes(t)}<li class={[out && "out", p.on && t === p.best && "best"]}><b>{hour(t, firstOf(shown, p.open))}</b>{@render faces(p.times[t] ?? [])}{#if p.on && t === p.best}<i>Most so far</i>{/if}</li>{/each}</ul>{/if}
+  <p class="say" aria-live="polite">{p.failed ? "No time suits enough people." : !p.on || !p.best ? "No time works for 2 of you yet" : tie ? `It's a tie, so the sooner time is winning: ${at(p.best)}` : `${At(p.best)} is winning`}</p>
+  {@render board()}
   {#if !own}<p class="soft">{none ? "No problem. Catch the next one." : p.left ? `${p.left === 1 ? "1 person" : `${p.left} people`} still to answer` : ""}{#if !p.failed} <button class="link" onclick={change}>{none ? "Actually, I can come" : "Change your answer"}</button>{/if}</p>{/if}
 {/if}
 
-{#if own}
-  <div class="tracks">{@render track("Still to answer", p.wait?.filter((w) => w !== store.me))}{@render track(p.landed ? `Not at ${clock(p.landed)}` : "", p.cant)}{@render track("Not this time", p.no)}</div>
+{#if own && !moving}
+  <div class="tracks">{#if !lock}{@render track("Still to answer", p.wait?.filter((w) => w !== store.me))}{/if}{@render track(p.landed ? `Not at ${clock(p.landed)}` : "", p.cant)}{@render track("Not this time", p.no)}</div>
 {/if}
 
-{#if !asking || own}<section class="games">
+{#if (!asking || own) && !moving}<section class="games">
   <h3>The lineup</h3>
   <div class="cards">{#each p.games as x (x.app)}<div class="card"><NightPic id={x.app} tall /><small>{x.by === store.me ? "Your pick" : `${people[x.by]?.name}'s pick`}</small>{#if x.app !== p.app && (x.by === store.me || own)}<button class="out-it" aria-label="Take out {store.find(x.app)?.name}" title="Take it out" onclick={() => store.do("plan.game", { id: p.id, app: x.app, off: true })}><Icon name="x" size={15} /></button>{/if}</div>{/each}
     {#if more.length && p.games.length < 12}<button class="card add" aria-expanded={adding} onclick={() => (adding = !adding)}><span><Icon name={adding ? "x" : "plus"} size={22} /></span><small>{adding ? "Never mind" : "Add another"}</small></button>{/if}</div>
   {#if adding && more.length}<p class="label">What else should we try?</p><div class="cards few">{#each more as i (i.id)}<button class="card" aria-label="Add {i.name}" onclick={() => { adding = false; void store.do("plan.game", { id: p.id, app: i.id }, `${i.name} is in`); }}><NightPic id={i.id} /></button>{/each}</div>{/if}
 </section>{/if}
 
-{#if p.mayEnd}<div class="ends">{#if own && !p.landed && p.on && p.best && !asking}<button class="link" disabled={busy} onclick={() => ask("plan.settle", { t: p.best })}>Go with {onDay(p.best)} at {hour(p.best)}</button>{/if}<button class={["link", sure && "sure"]} disabled={busy} onclick={() => off()}>{sure ? "Press again to call it off" : "Call it off"}</button></div>{/if}
+{#if p.mayEnd && !moving}<div class="ends">{#if own && p.landed && !p.started && may.some((t) => t !== p.landed)}<button class="link" onclick={change_}>Change the time</button>{/if}<button class={["link", sure && "sure"]} disabled={busy} onclick={() => off()}>{sure ? "Press again to call it off" : "Call it off"}</button></div>{/if}
 
-{#if p.landed}{#if am || own}<div class="bar">{#if p.started}<Action item={game} size="lg" />{:else}<a class="btn lg" href="/api/night/{p.id}.ics" download onclick={() => (got = true)}><Icon name={got ? "check" : "calendar"} size={19} />Add to calendar</a>{/if}</div>{/if}
+{#if p.landed && moving}<div class="bar keep"><p>Everyone hears about it.</p><button class="btn lg quiet" onclick={() => (shifting = false)}>Keep it</button><button class="btn lg" disabled={busy || !lock || lock === p.landed} onclick={settle}>{lock && lock !== p.landed ? `Move to ${onDay(lock)} at ${hour(lock)}` : "Pick a time"}</button></div>
+{:else if p.landed}{#if am || own}<div class="bar">{#if p.undo && !p.started}<p role="status">Locked in <button class="link" disabled={busy} onclick={() => ask("plan.undo")}>Undo</button></p>{/if}{#if p.started}<Action item={game} size="lg" />{:else}<a class="btn lg" href="/api/night/{p.id}.ics" download onclick={() => (got = true)}><Icon name={got ? "check" : "calendar"} size={19} />Add to calendar</a>{/if}</div>{/if}
 {:else if p.failed && own}<div class="bar"><button class="btn lg" disabled={busy} onclick={() => off(true)}>Try other nights</button></div>
 {:else if asking}<div class={["bar", !(allNo && !first) && first && "two"]}>
   {#if first && allNo}<button class="btn lg quiet" disabled={busy} onclick={() => answer({ no: true })}>Not this time</button>{#if mayIdea && others.length}<button class="btn lg" disabled={busy || !ideaTimes.length} onclick={() => answer({ at: all(), idea: ideaTimes })}>Suggest it</button>{/if}
   {:else}{#if first}<button class="btn lg quiet" onclick={() => { for (const e of rows) say(e.id, []); }}>None of these</button>{/if}<button class="btn lg" disabled={busy || !(any || allNo)} onclick={() => answer({ at: all() })}>Send</button>{/if}
-</div>{/if}
+</div>
+{:else if lock}<div class="bar">{#if waits}<p>{waits}</p>{/if}<button class="btn lg" disabled={busy} onclick={settle}>Lock in {at(lock)}</button></div>{/if}
 
 <style>
-  .day, .clock { display: block; } .day { font-size: 34px; line-height: 1.1; } .clock { font-size: 88px; line-height: 0.95; } @media (max-height: 700px) { .day { font-size: 26px; } .clock { font-size: 60px; } }
+  .game { display: block; font: 600 17px/1.5 var(--body); color: var(--text-1); } .day, .clock { display: block; } .day { font-size: 34px; line-height: 1.1; } .clock { font-size: 88px; line-height: 0.95; } @media (max-height: 700px) { .day { font-size: 26px; } .clock { font-size: 60px; } }
   .hint, .soft { font: 15px/1.5 var(--body); } .hint { color: var(--text-1); } .soft { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; color: var(--text-2); } .soft:empty { display: none; }
   .link { font-size: 15px; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 5px; } .sure { color: var(--error); }
   .faces { display: inline-flex; align-items: center; } .faces > span { display: block; border-radius: 50%; box-shadow: 0 0 0 2px var(--row, var(--bg-raised)); } .faces > span + span { margin-left: -6px; } .faces small { margin-left: 7px; color: var(--text-2); }
@@ -132,16 +157,16 @@
   .yn { flex: none; display: flex; gap: 6px; margin-left: auto; } .yn button { width: 60px; min-height: 44px; border-radius: 99px; font: 600 15px/1 var(--body); text-align: center; box-shadow: 0 0 0 1px var(--line-strong) inset; } .yn button:hover { background: rgba(240, 236, 220, 0.07); } .yn [aria-pressed="true"] { color: var(--ink); background: var(--cream); } .yn button:first-child[aria-pressed="true"] { color: var(--cream); background: #2b3442; }
   .from { display: grid; gap: 7px; padding-top: 11px; } .group .from { padding-top: 0; } .from > span { font: 14px/1.3 var(--body); color: var(--text-2); }
   .pick { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 6px; } .four { --n: 4; gap: 8px; } .pick button { justify-content: center; min-height: 44px; padding: 0 2px; white-space: nowrap; } .from .pick .on { color: var(--ink); background: var(--cream); box-shadow: none; }
-  .say { display: flex; align-items: center; gap: 10px; font: 600 17px/1.35 var(--body); color: var(--cream); } .say::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--text-3) inset; } .say.on::before { background: var(--green); box-shadow: none; }
+  .say { display: flex; align-items: center; gap: 10px; font: 600 17px/1.35 var(--body); color: var(--cream); } .say::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--text-3) inset; }
   .nights { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; } .nights button { display: grid; align-content: center; justify-items: center; min-height: 52px; padding: 4px; border-radius: 14px; font-family: var(--body); color: var(--text-2); box-shadow: 0 0 0 1px var(--line-strong) inset; } .nights b { font: 600 16px/1.25 var(--body); } .nights small { font: 13px/1.25 var(--body); }
-  .nights [aria-pressed="true"] { color: var(--cream); background: rgba(246, 241, 217, 0.1); box-shadow: 0 0 0 1.5px rgba(246, 241, 217, 0.7) inset; } .nights .out { opacity: 0.5; } .out b { text-decoration: line-through; text-decoration-thickness: 1px; }
-  .times li { position: relative; display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 0 16px; border-radius: 14px; } .times li + li:not(.best)::before { content: ""; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--line); } .times b { flex: none; min-width: 74px; font: 600 17px/1.2 var(--body); font-variant-numeric: tabular-nums; } .times .out b { opacity: 0.4; font-weight: 500; }
-  .times .best { background: rgba(246, 241, 217, 0.06); box-shadow: 0 0 0 2px var(--cream) inset; } .times i { position: absolute; top: -9px; right: 14px; padding: 2px 9px; border-radius: 99px; font: 400 12.5px/16px var(--head); letter-spacing: 0.05em; color: var(--ink); background: var(--cream); }
+  .nights [aria-pressed="true"] { color: var(--cream); background: rgba(246, 241, 217, 0.1); box-shadow: 0 0 0 1.5px rgba(246, 241, 217, 0.7) inset; } .nights .out { opacity: 0.5; }
+  .times li { border-radius: 14px; } .times li > * { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 0 16px; border-radius: inherit; text-align: left; } .times button:hover { background: rgba(240, 236, 220, 0.05); } .times b { flex: none; min-width: 74px; font: 600 17px/1.2 var(--body); font-variant-numeric: tabular-nums; } .times .out b { opacity: 0.45; font-weight: 500; }
+  .times .best { --row: #171e27; background: var(--row); box-shadow: 0 0 0 2px var(--cream) inset; } .times i { flex: none; margin-left: auto; padding: 2px 9px; border-radius: 99px; font: 400 12.5px/16px var(--head); letter-spacing: 0.05em; color: var(--ink); background: var(--cream); }
   .tracks { display: grid; gap: 8px; } .tracks:not(:has(p)) { display: none; } .track { display: flex; align-items: center; gap: 10px; font: 14px/1.4 var(--body); color: var(--text-2); } .track > span:first-child { flex: none; width: 104px; } .track > small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text); }
   h3 { margin-bottom: 12px; font-size: 25px; color: var(--cream); } .games { display: grid; } .games .label { margin: 16px 0 10px; }
   .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .few { max-height: 210px; margin: -3px; padding: 3px; overflow: auto; } .card { position: relative; display: grid; gap: 7px; align-content: start; min-width: 0; text-align: left; font-family: var(--body); } .card > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 13px/1.35 var(--body); color: var(--text-2); } button.card:hover :global(.pic) { box-shadow: 0 0 0 1.5px rgba(143, 220, 240, 0.75); }
   .add > span { display: grid; place-items: center; height: 118px; border: 1.5px dashed rgba(246, 241, 217, 0.34); border-radius: 12px; color: var(--cream); } .add > small { color: var(--text); font-weight: 500; }
   .out-it { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--cream); background: rgba(5, 8, 14, 0.75); }
   .ends { display: flex; flex-wrap: wrap; gap: 4px 22px; } .ends .link:not(.sure) { color: var(--text-2); }
-  .bar { position: sticky; z-index: 3; bottom: calc(-1 * var(--pad)); display: grid; gap: 10px; margin-top: auto; margin-bottom: calc(-1 * var(--pad)); padding: 10px 0 var(--pad); background: var(--bg-raised); } .bar :global(.btn) { width: 100%; min-width: 0; padding-inline: 12px; } .two:has(.btn + .btn) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bar { position: sticky; z-index: 3; bottom: calc(-1 * var(--pad)); display: grid; gap: 10px; margin-top: auto; margin-bottom: calc(-1 * var(--pad)); padding: 10px 0 var(--pad); background: var(--bg-raised); } .bar p { font: 15px/1.4 var(--body); color: var(--text-2); text-align: center; } .bar p .link { margin-left: 8px; } .keep { grid-template-columns: auto minmax(0, 1fr); } .keep p { grid-column: 1 / -1; } .keep .quiet { padding-inline: 26px; } .bar :global(.btn) { width: 100%; min-width: 0; padding-inline: 12px; } .two:has(.btn + .btn) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 </style>

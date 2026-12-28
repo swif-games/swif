@@ -82,6 +82,27 @@ try {
   ok("a friend can't call it off", !!(await no(Ada, "plan.off", { id }))); await act(dan, "plan.off", { id }); a = await see(Ada); ok("who was coming hears about it", a?.off === true && !(await see(Eli)) && !(await see(dan))); await Ada.go("/"); ok("at the top of the library", await Ada.sees("Dan called off Moth Race")); await Ada.press("Dan called off Moth Race"); await sleep(400); ok("once", !(await see(Ada)));
   const again = await act(dan, "plan.start", { app: moth, evenings: [fri] }); ok("another can be asked for right after", !!again.plan);
 
+  // ---- Locked in, taken back and moved, by whoever asked
+  {
+    const L = (await act(Ada, "plan.start", { app: boat, evenings: [fri, sat] })).plan, at = (x) => see(x, boat), [f, z] = (await at(Ada)).evenings.map((e) => e.id), age = (ms) => inside((d) => { const x = JSON.parse(d.prepare("select doc from plans where id = ?").get(L).doc); x.landed.set -= ms; d.prepare("update plans set doc = ? where id = ?").run(JSON.stringify(x), L); });
+    await act(dan, "plan.answer", { id: L, at: { [f]: [fri[1]], [z]: [sat[0]] } }); await act(Cleo, "plan.answer", { id: L, at: { [f]: [fri[0]], [z]: [] } }); await act(Ben, "plan.answer", { id: L, no: true });
+    ok("only whoever asked can take it back", (await no(dan, "plan.undo", { id: L })).includes("Only")); ok("nothing to take back yet", (await no(Ada, "plan.undo", { id: L })).includes("too late"));
+    await act(Ada, "plan.settle", { id: L, t: fri[1] }); let a = await at(Ada), c = await at(Cleo); ok("locked in, and it can be taken back", a.landed === fri[1] && a.firm && a.undo && !(await at(dan)).undo && !(await at(dan)).moved, JSON.stringify(a));
+    ok("who picked another time hears about it", c.miss && c.ask.length === 1 && !c.moved, JSON.stringify(c)); ok("who said not this time doesn't", !(await at(Ben)).miss && !(await at(Ben)).ask.length); ok("who hasn't answered is only asked", !(await at(Eli)).miss && (await at(Eli)).ask.length === 1);
+    await act(Ada, "plan.undo", { id: L }); a = await at(Ada); c = await at(Cleo); ok("taken back, it's open again, with every answer", !a.landed && !a.undo && a.on && a.times[fri[1]].length === 2 && !c.miss && !c.ask.length, JSON.stringify([a, c]));
+    await act(Ada, "plan.settle", { id: L, t: fri[1] }); await act(Cleo, "plan.answer", { id: L, at: { [f]: [] } }); c = await at(Cleo); ok("a no is asked once", !c.miss && !c.ask.length);
+    age(2 * 6e4); ok("after a minute it can't be taken back", !(await at(Ada)).undo && (await no(Ada, "plan.undo", { id: L })).includes("change the time"));
+    // Moved
+    ok("friends can't move it", (await no(dan, "plan.settle", { id: L, t: sat[0] })).includes("Only")); ok("nor can it go where only one can", (await no(Ada, "plan.settle", { id: L, t: sat[1] })).includes("Not enough")); ok("nor to a time nobody offered", (await no(Ada, "plan.settle", { id: L, t: moment(n[6], 20) })).includes("Not enough"));
+    await act(Eli, "plan.answer", { id: L, at: { [f]: [fri[1]] } }); await act(Ada, "plan.settle", { id: L, t: sat[0] }); let d = await at(dan), e = await at(Eli);
+    ok("it moves", d.landed === sat[0] && d.times[sat[0]].length === 2); ok("who's coming hears that it moved", d.moved === fri[1] && !d.miss && !d.ask.length, JSON.stringify(d)); ok("who hadn't said about that night is asked", e.ask.length === 1 && !e.miss, JSON.stringify(e)); ok("whoever moved it isn't told", !(await at(Ada)).moved && (await at(Ada)).undo);
+    await act(dan, "plan.heard", { id: L }); ok("once", !(await at(dan)).moved && (await at(dan)).landed === sat[0]);
+    await act(Ada, "plan.undo", { id: L }); d = await at(dan); ok("taking back a move goes back to the time before, and tells who had seen the new one", d.landed === fri[1] && d.moved === sat[0] && !(await at(Eli)).moved && !(await at(Eli)).ask.length, JSON.stringify([d, await at(Eli)])); ok("and stays there", (await at(Ada)).firm);
+    await act(Ada, "plan.settle", { id: L, t: fri[1] }); ok("locking in the same time changes nothing", !(await at(Ada)).undo);
+    const seq = async () => Number(/SEQUENCE:(\d+)/.exec(await dan.p.evaluate(async (id) => (await fetch(`/api/night/${id}.ics`)).text(), L))[1]), s1 = await seq(); await sleep(1100); ok("a calendar knows the newest one", (await seq()) > s1);
+    await act(Ada, "plan.settle", { id: L, t: sat[0] }); await act(Ada, "plan.settle", { id: L, t: fri[1] }); await Eli.go("/"); await act(Ada, "plan.off", { id: L }); await act(dan, "plan.heard", { id: L }); await act(Eli, "plan.heard", { id: L }); ok("and it can still be called off", !(await at(Ada)));
+  }
+
   // ---- Time goes by
   const move = (id, by, more = {}) => inside((d) => { const x = JSON.parse(d.prepare("select doc from plans where id = ?").get(id).doc); x.evenings = x.evenings.map((e) => ({ ...e, times: e.times.map((t) => t - by) })); for (const w of Object.values(x.answers)) for (const k in w.at) w.at[k] = w.at[k].map((t) => t - by); if (x.landed) x.landed.t -= by; x.made -= by; Object.assign(x, more); d.prepare("update plans set doc = ? where id = ?").run(JSON.stringify(x), id); });
   const g1 = (await see(dan)).evenings[0].id; await act(Ada, "plan.answer", { id: again.plan, at: { [g1]: [fri[0]] } }); ok("two can, and two haven't said", !(await see(dan)).landed); move(again.plan, fri[0] - Date.now() - 2 * HOUR); await sleep(500); ok("close to the time it settles without them", !!(await see(dan)).landed);

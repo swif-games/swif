@@ -38,6 +38,8 @@
     const i = store.find(p.app), who = people[p.by]?.name; if (!i) return p.gone ? [{ px: "new", text: `${p.gone} was taken out, so its game night is off`, go: "Got it", calm: true, wraps: true, on: () => void store.do("plan.heard", { id: p.id }) }] : [];
     const say = (px: string, text: string, go: string, calm = false, on = () => void (store.sheet = { kind: "night", plan: p.id })) => [{ px, text, go, calm, on, app: i, wraps: true }];
     if (p.off) return say("new", `${who} called off ${i.name}`, "Got it", true, () => void store.do("plan.heard", { id: p.id }));
+    if (p.landed && p.miss) return p.started ? [] : say("new", `${i.name} ${p.moved ? "moved to" : "is on,"} ${onDay(p.landed)} at ${clock(p.landed)}. That's not one of the times you picked.`, "Answer");
+    if (p.landed && p.moved && !p.started) return say("new", `${i.name} moved to ${onDay(p.landed)} at ${clock(p.landed)}`, "See it");
     if (p.landed) return store.asksMe(p) ? say("new", `${i.name}, ${onDay(p.landed)} at ${clock(p.landed)}. Can you come?`, "Answer") : !store.coming(p) ? [] : p.started ? say("on", `${i.name} is on now`, "See it") : say("on", `${i.name}, ${onDay(p.landed)} at ${clock(p.landed)}`, "See it", true);
     if (p.failed) return p.by === store.me ? say("new", `No time suits enough people for ${i.name}`, "See it") : [];
     const asks = p.evenings.filter((e) => p.ask.includes(e.id)); if (!asks.length) return [];

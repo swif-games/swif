@@ -1,9 +1,14 @@
 // How much room apps take: the Usage page, what doesn't fit, and clearing out old versions without touching anything that's still used. SHOTS=<folder> node test/usage.mjs
-import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, utimesSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import { existsSync, mkdtempSync, readdirSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { begin, ok, root, sleep } from "./kit.mjs";
+// A box that takes for ever to answer never holds the page up.
+const stuck = http.createServer(() => {}).listen(0, "127.0.0.1"); await new Promise((r) => stuck.once("listening", r)); stuck.unref();
+{ const env = { ...process.env, NODE_NO_WARNINGS: "1", SWIF_BOX: `http://127.0.0.1:${stuck.address().port}`, SWIF_BOX_KEY: "x".repeat(32), SWIF_DATA: mkdtempSync(join(tmpdir(), "swif-test-")) }, x = spawn(process.execPath, ["--input-type=module", "-e", `const b = await import(${JSON.stringify(`file:///${root.replace(/\\/g, "/")}/server/back.ts`)}); const t = Date.now(); await b.soon(); console.log(b.on, Date.now() - t); process.exit(0);`], { cwd: root, env }); let t = ""; x.stdout.on("data", (d) => (t += d)); x.stderr.on("data", (d) => (t += d)); await new Promise((r) => x.once("close", r)); const [on, ms] = t.trim().split(" "); ok("a slow box doesn't hold up the page", on === "true" && Number(ms) >= 150 && Number(ms) < 1500, t.slice(0, 400)); }
 const s = await begin(8880, { SWIF_ROOM_APPS: "100000000", SWIF_ROOM_SAVED: "1000000" }), m = await s.person("Mia"); await m.go("/"); await m.ask("begin", { name: "Mia", email: "mia@example.com", pass: "a good long password", group: "Flat 4", emblem: "cat" });
 const g = (await m.ask("me")).groups[0].id, act = (x, op, a) => x.ask("do", { op, a }), db = new DatabaseSync(join(s.data, "swif.db"));
 /** Uploads an app made of files this big. `seed` keeps two files of one size from being the same file. */

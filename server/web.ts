@@ -169,7 +169,7 @@ async function swif(q: IncomingMessage, res: Res, url: URL) {
     if (path === "/api/me") return json(res, who ? { in: true, page: newest(), mail: post.on(), ...state(who) } : { in: false, /** Just set up, and nobody has been in yet. */ fresh: !w.host() && !one("select 1 from users"), mail: post.on(), installer: installer() });
     if (path === "/api/live") { const u = need(who); stay(q, res, { user: u, res, by: hash(cookies(q)[COOKIE]) }, () => around(u)); return around(u); }
     if (path === "/api/card") { const u = need(who); slow(`card ${u}`, 200, 6e5); const at = await cardAhead(u, url.searchParams.get("group"), url.searchParams.get("thing"), url.searchParams.has("all")) ?? resolve(built, "cards/site.png"); return file(q, res, at, statSync(at).size, { "content-type": typeOf(at), "cache-control": "private, no-cache" }); }
-    if (path === "/api/usage") { const u = need(who); slow(`usage ${u}`, 60, 6e5); await back.heft(); const g = url.searchParams.get("group"); return json(res, g ? groupUsage(g, u) : usage(u)); }
+    if (path === "/api/usage") { const u = need(who); slow(`usage ${u}`, 60, 6e5); await back.soon(); const g = url.searchParams.get("group"); return json(res, g ? groupUsage(g, u) : usage(u)); }
     if (path === "/api/ai") return json(res, { ai: ai.aiOf(need(who)) });
     if (path === "/api/projects") { const u = need(who); slow(`projects ${u}`, 60, 6e5); return json(res, { projects: await hub.projects(u) }); }
     const link = /^\/api\/link\/([a-z0-9]{8,64})$/.exec(path)?.[1];

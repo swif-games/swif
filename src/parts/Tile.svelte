@@ -88,7 +88,7 @@
       <div class="nm" style="max-width:{wide}px;--tall:{one ? 190 : top ? 130 : 84}px">{#if i.mark}<b><Called name={i.name} mark={i.mark} /></b>{:else}<b class="typed" use:fit={{ max: size, min: Math.min(size, top ? 34 : 21), lines: 2, lh: 0.98, text: `${i.name}${size}` }}>{i.name}</b>{/if}</div>
       {#if says}<p class="line">{says}</p>{/if}
       <p class="who"><Avatar who={i.by} size={22} /><span title={people[i.by].name}>{#if tight}{#if store.needsUpdate(i)}<i>update</i>{:else}<b>{store.nick(i.by)}</b>{/if}{:else}<b>{store.nick(i.by)}</b>, {#if store.needsUpdate(i)}<i>update waiting</i>{:else}{ago}{/if}{/if}</span></p>
-      {#if top || form === "beside"}<div class={top ? "act" : "act quick"}><Action item={i} size="lg" />{#if top && plans}<NightButton item={i} corner big />{/if}</div>{/if}
+      {#if top || form === "beside"}<div class={top ? "act" : "act quick"}><Action item={i} size="lg" />{#if top && plans}<NightButton item={i} corner big wide={w > 430} />{/if}</div>{/if}
     </div>
   </div>
   {#if !top && form !== "beside"}<div class="quick at" style="left:{pad}px;right:{plans ? pad + 52 : pad}px;bottom:{pad - 2}px"><Action item={i} size="sm" /></div>{/if}
