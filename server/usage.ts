@@ -57,9 +57,12 @@ function clearSets(now: number, wait: number) {
   let sets = 0, files = 0, bytes = 0;
   const used = new Set<string>(), see = (o: unknown): void => { if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { if (k === "set" && typeof v === "string") used.add(v); else see(v); } };
   for (const { doc } of [...all<{ doc: string }>("select doc from apps"), ...all<{ doc: string }>("select doc from drafts where json_extract(doc, '$.app') is null"), ...all<{ doc: string }>("select doc from passes")]) see(JSON.parse(doc));
+  // Every picture that's used anywhere, read once, and only if there's something to clear out. A longer run of letters may hold one at any place in it.
+  let pics: Set<string> | undefined;
+  const pictures = () => { const l = new Set<string>(); for (const t of docs) for (const { doc } of all<{ doc: string }>(`select doc from ${t}`)) for (const [h] of doc.matchAll(/[0-9a-f]{64,}/g)) for (let k = 0; k + 64 <= h.length; k++) l.add(h.slice(k, k + 64)); return l; };
   for (const { id } of all<{ id: string }>("select id from sets where made < ?", now - wait)) {
     if (used.has(id)) continue;
-    const alone = all<{ hash: string }>("select distinct hash from files f where sid = ? and not exists (select 1 from files g where g.hash = f.hash and g.sid <> f.sid)", id).map((f) => f.hash).filter((h) => !docs.some((t) => one(`select 1 from ${t} where instr(doc, ?) > 0`, h)) && existsSync(blobAt(h)));
+    const alone = all<{ hash: string }>("select distinct hash from files f where sid = ? and not exists (select 1 from files g where g.hash = f.hash and g.sid <> f.sid)", id).map((f) => f.hash).filter((h) => !(pics ??= pictures()).has(h) && existsSync(blobAt(h)));
     // Something else just started using one of them, so it's left for the next time.
     if (alone.some((h) => now - statSync(blobAt(h)).mtimeMs < wait)) continue;
     tx(() => { run("delete from files where sid = ?", id); run("delete from sets where id = ?", id); }); sets++; drop(id);

@@ -20,6 +20,7 @@ create table if not exists apps (id text primary key, grp text not null, addr te
 create index if not exists apps_grp on apps(grp);
 create table if not exists sets (id text primary key, user text not null, bytes integer not null, made integer not null);
 create table if not exists files (sid text not null references sets(id) on delete cascade, path text not null, hash text not null, size integer not null, primary key (sid, path)) without rowid;
+create index if not exists files_hash on files(hash, sid);
 create table if not exists drafts (id text primary key, user text not null, project text, doc text not null, made integer not null);
 create table if not exists saves (app text not null, owner text not null, k text not null, v text not null, by text not null, at integer not null, primary key (app, owner, k)) without rowid;
 create table if not exists snaps (app text not null, name text not null, doc text not null, primary key (app, name)) without rowid;

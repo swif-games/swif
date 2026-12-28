@@ -36,7 +36,7 @@ else if (cmd === "signin" || cmd === "forgot") {
   const s = token(32); pass({ signin: u.id, ...(cmd === "forgot" ? { reset: true } : {}) }, cmd === "forgot" ? 864e5 : 36e5, s);
   console.log(`A link that signs ${user(u.id)!.name} in once, within ${cmd === "forgot" ? "a day, and lets them choose a new password," : "the hour,"} is in ${put("sign-in-link.txt", `${site.origin}/signin/${s}`)}`);
 }
-else if (cmd === "backup" && what) { const { backUp } = await import("./backup.ts"), { backUpData } = await import("./back.ts"); console.log(backUp(resolve(what))); const { n, failed } = await backUpData(resolve(what)); if (n) console.log(`What ${n === 1 ? "1 app has" : `${n} apps have`} saved`); if (failed.length) { console.error(`Not what these saved: ${failed.map((f) => `${f.id} (${f.why})`).join(", ")}`); process.exitCode = 1; } }
+else if (cmd === "backup" && what) { const { backUp } = await import("./backup.ts"), { backUpData } = await import("./back.ts"); console.log(await backUp(resolve(what))); const { n, failed } = await backUpData(resolve(what)); if (n) console.log(`What ${n === 1 ? "1 app has" : `${n} apps have`} saved`); if (failed.length) { console.error(`Not what these saved: ${failed.map((f) => `${f.id} (${f.why})`).join(", ")}`); process.exitCode = 1; } }
 else if (cmd === "restore" && file) {
   const a = all<{ id: string; doc: string }>("select id, doc from apps").filter((x) => x.id === what || JSON.parse(x.doc).name.toLowerCase() === what.toLowerCase());
   if (a.length !== 1) { console.error(a.length ? `There's more than one. Say which: ${a.map((x) => x.id).join(", ")}` : "There's no app called that."); process.exit(1); }
