@@ -7,6 +7,7 @@ import { setPeople, type Person } from "./people.svelte";
 import * as r from "./rules";
 import { hereToo, hold, useHere, wrong } from "./suits.svelte";
 import type { Tell } from "./tell";
+import { askDays, clock, firstOf, onDay, type Plan } from "./plans";
 import { when } from "./when";
 import { forgetYou, keepYou } from "./you";
 
@@ -19,7 +20,7 @@ export type Tab = "you" | "use" | "host" | "ai" | "allow";
 export type GroupTab = "look" | "people" | "use";
 export type Asked = { id: string; kind: "old" | "other" | "stolen" | "lost"; name: string; who?: Who };
 export type Group = BaseGroup & { hidden: Record<Who, number>; asked: Asked[]; /** Joined with just a name, so a lost browser would lock them out. */ nomail: Who[] };
-export type Sheet = null | { kind: "friends"; /** Straight to leaving the group. */ leave?: boolean } | { kind: "group" } | { kind: "links"; links: { name: string; code: string }[]; first?: boolean } | { kind: "settings"; tab?: GroupTab } | { kind: "approve"; id: string } | { kind: "friend"; who: Who } | { kind: "hold"; id: string } | { kind: "people"; id: string } | { kind: "want"; id: string } | { kind: "invite"; /** What it opens on. */ thing?: string } | { kind: "art"; /** Without one, it's what you're about to share. */ id?: string } | { kind: "guide" } | { /** Copies shared one by one, to be made one. */ kind: "same"; id: string } | { kind: "me"; tab?: Tab; /** Opened to add an email, so it's done once there is one. */ mail?: boolean; /** Straight to signing in to the account they already have. */ sign?: boolean } | { kind: "github"; no?: boolean } | { /** A code that opens it on a phone. */ kind: "scan"; id: string };
+export type Sheet = null | { kind: "friends"; /** Straight to leaving the group. */ leave?: boolean } | { kind: "group" } | { kind: "links"; links: { name: string; code: string }[]; first?: boolean } | { kind: "settings"; tab?: GroupTab } | { kind: "approve"; id: string } | { kind: "friend"; who: Who } | { kind: "hold"; id: string } | { kind: "people"; id: string } | { kind: "want"; id: string } | { kind: "invite"; /** What it opens on. */ thing?: string } | { kind: "art"; /** Without one, it's what you're about to share. */ id?: string } | { kind: "guide" } | { /** Copies shared one by one, to be made one. */ kind: "same"; id: string } | { kind: "me"; tab?: Tab; /** Opened to add an email, so it's done once there is one. */ mail?: boolean; /** Straight to signing in to the account they already have. */ sign?: boolean } | { kind: "github"; no?: boolean } | { /** A code that opens it on a phone. */ kind: "scan"; id: string } | { /** Starting a game night, for one game or whichever you pick. */ kind: "plan"; id?: string } | { kind: "night"; plan: string };
 export type Check = { id: string; label: string; state: "wait" | "run" | "ok" | "warn" | "bad" | "skip"; result?: string; /** How many files it's about. */ n?: number };
 /** What may be a password: where it is and what it says there. */
 export type Find = { at: string; text: string; id: string; sure: boolean; inside?: boolean; tip?: string };
@@ -37,7 +38,7 @@ export type Draft = {
   /** For a new version: only these few get it, until you send it to everyone. */ first: Who[] | null;
 };
 type Seen = Omit<State, "groups" | "items"> & { groups: Group[]; items: Record<string, Item[]> };
-type State = { me: Who; email: string | null; came: boolean; seen: string[]; off: string[]; yes: string[]; later: string[]; site: string; apps: string; box: boolean; hub: string | null; ai: { on: boolean; by: string; used: number } | null; agents: number; installer: Os[]; app: boolean; mayStart: boolean; host: { friends: number | null } | null; people: Record<Who, Person & { at?: string; on?: string }>; groups: Group[]; items: Record<string, Item[]>; wants: Want[]; tells: Tell[]; news: { n: number; who: Who; id: string; what: string; g: string }[]; drafts: Partial<Draft>[] };
+type State = { me: Who; email: string | null; came: boolean; seen: string[]; off: string[]; yes: string[]; later: string[]; site: string; apps: string; box: boolean; hub: string | null; ai: { on: boolean; by: string; used: number } | null; agents: number; installer: Os[]; app: boolean; mayStart: boolean; host: { friends: number | null } | null; people: Record<Who, Person & { at?: string; on?: string }>; groups: Group[]; items: Record<string, Item[]>; wants: Want[]; plans: Plan[]; tells: Tell[]; news: { n: number; who: Who; id: string; what: string; g: string }[]; drafts: Partial<Draft>[] };
 export type Want = { id: string; by: Who; text: string; at: number; when: string; group: string; taken?: Who };
 /** A link somebody was sent, before they've said yes to it. */
 export type Link = { link: "ok" | "old" | "used" | "off" | "bad" | "in"; /** The computers there's an app for. */ installer?: Os[]; name?: string; by?: string; line?: string; thing?: string; group?: { id: string; name: string; emblem: string; icon?: string; members: Who[] }; people?: Record<Who, Person>; items?: Item[]; known?: { id: Who; name: string; look: number; pic?: string; /** A name is all they've given. */ just?: boolean; /** They use the app. */ app?: boolean }; /** Who used it, when a name is all they gave. */ as?: string; mail?: boolean };
@@ -93,6 +94,7 @@ class Store {
   #opened = $state<Record<string, number>>({});
   #caught: Record<string, number> = {};
   wants = $state<Want[]>([]);
+  plans = $state<Plan[]>([]);
   tells = $state<Tell[]>([]);
   drafts = $state<Partial<Draft>[]>([]);
   toast = $state<string | null>(null);
@@ -177,10 +179,12 @@ class Store {
     for (const t of s.tells) t.when = when(t.at, now);
     for (const w of s.wants) w.when = when(w.at, now);
     this.me = s.me; this.email = s.email; this.site = s.site; this.box = s.box; this.hub = s.hub; this.ai = s.ai; this.agents = s.agents; this.installer = s.installer; this.app = s.app; this.came = s.came; this.mayStart = s.mayStart; this.host = s.host;
-    this.#order = s.groups.map((g) => g.id); this.groups = this.#placed ? r.inOrder(s.groups, this.#placed) : s.groups; this.all = s.items; this.seen = s.seen; this.off = s.off; this.yes = s.yes; this.wanted = s.later; this.#news = [...s.news, ...this.#news.filter((o) => !s.news.some((n) => n.n === o.n && n.g === o.g))]; this.wants = s.wants; this.tells = s.tells; this.drafts = s.drafts;
+    this.#order = s.groups.map((g) => g.id); this.groups = this.#placed ? r.inOrder(s.groups, this.#placed) : s.groups; this.all = s.items; this.seen = s.seen; this.off = s.off; this.yes = s.yes; this.wanted = s.later; this.#news = [...s.news, ...this.#news.filter((o) => !s.news.some((n) => n.n === o.n && n.g === o.g))]; this.wants = s.wants; this.plans = s.plans; this.tells = s.tells; this.drafts = s.drafts;
     if (!this.groups.some((g) => g.id === this.group)) { this.group = this.groups[0]?.id ?? ""; if (this.view === "item") this.view = "home"; }
     if (this.running && this.running !== "draft" && !this.find(this.running)) { this.running = null; this.say("That isn't shared with you any more"); }
     if (this.sheet?.kind === "friend" && !this.crew.members.includes(this.sheet.who)) this.sheet = null;
+    if (this.sheet?.kind === "night" && !this.plans.some((p) => p.id === (this.sheet as { plan: string }).plan && !p.off)) { if ((this.sheet as { plan: string }).plan !== this.ending) this.say("That game night isn't on any more"); this.sheet = null; }
+    if (this.sheet?.kind === "plan" && this.sheet.id && !this.find(this.sheet.id)) this.sheet = null;
     this.#call();
     this.#listen();
   }
@@ -327,6 +331,18 @@ class Store {
     text: i.by === this.me ? `${i.name} is live in ${g.name}` : `${people[i.by]?.name} shared ${i.name}`,
     more: i.by === this.me ? (i.only ? `${names(i.only.filter((w) => w !== this.me))} can open it now.` : g.members.length > 1 ? "Your friends can open it now." : "Invite a friend to try it.") : `New in ${g.name}. ${i.line}`.trim(),
   }))));
+  /** Game nights: a friend asks, somebody suggests another night, and then it's settled. */
+  #nightCalls = (): { key: string; group: string; text: string; more: string; go: string; icon?: string; /** Nothing to tell you, and it isn't news later either. */ quiet?: boolean }[] => this.plans.flatMap((p) => {
+    const i = this.find(p.app), who = people[p.by]?.name; if (!i && !p.gone) return [];
+    const say = (key: string, text: string, more: string) => ({ key: `night ${p.id} ${key}`, group: p.group, text, more, go: `/night/${p.id}`, icon: i?.icon });
+    if (p.gone || !i) return [say("off", `Game night for ${p.gone} is off`, "The game was taken out.")];
+    if (p.off) return [say("off", `${i.name} is called off`, `${who} called it off.`)];
+    if (p.landed) return !this.coming(p) && !this.asksMe(p) ? [{ ...say(`at ${p.landed}`, "", ""), quiet: true }] : [say(`at ${p.landed}`, `${i.name} is on, ${onDay(p.landed)} at ${clock(p.landed)}`, `${(p.times[p.landed] ?? []).length} people are coming.`), ...(p.started && this.coming(p) ? [say("now", `Time for ${i.name}`, "It's starting now.")] : [])];
+    if (p.by === this.me && p.failed) return [say("none", `No time suits enough people for ${i.name}`, "You can try other nights.")];
+    const asks = p.evenings.filter((e) => p.ask.includes(e.id)), ideas = p.mine || p.by === this.me ? asks.filter((e) => e.by) : [];
+    if (ideas.length) return ideas.map((e) => say(e.id, `${people[e.by!]?.name} suggests ${onDay(firstOf(e, p.offer))} for ${i.name}`, "Can you make it?"));
+    return asks.length ? [say("ask", `${i.by === p.by ? "Try " : ""}${i.name} with ${who}?`, `When can you make it? ${askDays(asks.map((e) => firstOf(e, p.offer)))}`)] : [];
+  });
   /** The app may always. A browser has to be asked first, from a click. */
   alerts = $state<"on" | "off" | "ask" | "no">(!("Notification" in window) ? "no" : localStorage.getItem("alerts") === "off" ? "off" : ({ granted: "on", denied: "no", default: "ask" } as const)[Notification.permission]);
   async setAlerts(on: boolean, quiet = false) {
@@ -338,14 +354,30 @@ class Store {
   #called: Set<string> | null = null;
   #call() {
     // Everything in a group you've only just joined is new to you, and none of it is news.
-    const had = this.#called, now = [...this.calls, ...this.arrived.filter((a) => had?.has(a.group))];
-    this.#called = new Set([...this.groups.map((g) => g.id), ...this.calls.map((c) => c.key), ...this.arrived.map((a) => a.key)]);
+    const had = this.#called, nights = this.#nightCalls(), now = [...this.calls, ...[...nights, ...this.arrived].filter((a) => had?.has(a.group))];
+    this.#called = new Set([...this.groups.map((g) => g.id), ...this.calls.map((c) => c.key), ...nights.map((c) => c.key), ...this.arrived.map((a) => a.key)]);
     if (!had || this.alerts !== "on" || (document.visibilityState === "visible" && document.hasFocus())) return;
-    for (const c of now.filter((c) => !had.has(c.key)).slice(0, 3)) try {
+    for (const c of now.filter((c) => !had.has(c.key) && !("quiet" in c && c.quiet)).slice(0, 3)) try {
       const n = new Notification(c.text, { body: c.more, icon: String(("icon" in c && c.icon) || "/icon.png"), tag: c.key });
-      n.onclick = () => { if (desktop) tellApp("show"); else window.focus(); n.close(); history.pushState(null, "", c.go); void this.route(); };
+      n.onclick = () => { if (desktop) tellApp("show"); else window.focus(); n.close(); this.running = null; this.later = null; this.telling = null; history.pushState(null, "", c.go); void this.route(); };
     } catch {}
   }
+
+  // ---- Game nights
+  /** Who would be asked to play something: everybody else who can open it. */
+  askable = (i: Item): Who[] => { const g = this.groupOf(i.id); return g.members.filter((w) => w !== this.me && r.maySee(i, g, w)); };
+  mayPlan = (i: Item) => i.kind === "Game" && !i.asking && i.id !== "draft" && this.askable(i).length > 0;
+  playable = $derived(this.items.filter((i) => this.mayPlan(i)));
+  /** Whether everybody who can open one can open the other. */
+  reaches = (i: Item, like: Item) => this.askable(like).every((w) => r.maySee(i, this.groupOf(i.id), w));
+  /** The one you're calling off yourself. */
+  ending = "";
+  plansIn = (g: string) => this.plans.filter((p) => p.group === g && !p.off);
+  going = $derived(this.plansIn(this.group));
+  planOf = (app: string) => this.plans.find((p) => p.app === app && !p.off);
+  asksMe = (p: Plan) => !p.off && !p.failed && !p.started && p.ask.length > 0;
+  coming = (p: Plan) => !!p.landed && !!p.times[p.landed]?.includes(this.me);
+  openNight(app?: string) { const p = app ? this.planOf(app) : this.going.find((p) => this.asksMe(p)); this.sheet = p ? { kind: "night", plan: p.id } : { kind: "plan", id: app }; }
 
   // ---- What needs you
   holds = $derived(this.items.filter((i) => i.by === this.me && i.versions[0].hold));
@@ -358,7 +390,7 @@ class Store {
   toldIn = (g: string) => this.tells.filter((t) => t.fresh && t.to === this.me && this.itemsIn(g).some((i) => i.id === t.app));
   answers = $derived(this.tells.filter((t) => t.by === this.me && t.news && this.items.some((i) => i.id === t.app)));
   broken = $derived(this.items.filter((i) => i.by === this.me && i.broke));
-  needsIn = (g: string) => this.waitingIn(g).length + this.itemsIn(g).filter((i) => i.by === this.me && (i.versions[0].hold || i.broke)).length + this.offersIn(g).length + (this.toldIn(g).length ? 1 : 0) + this.sentIn(g).length + (this.groups.find((x) => x.id === g)?.asked.length ?? 0);
+  needsIn = (g: string) => this.plansIn(g).filter((p) => this.asksMe(p) || (p.failed && p.by === this.me)).length + this.waitingIn(g).length + this.itemsIn(g).filter((i) => i.by === this.me && (i.versions[0].hold || i.broke)).length + this.offersIn(g).length + (this.toldIn(g).length ? 1 : 0) + this.sentIn(g).length + (this.groups.find((x) => x.id === g)?.asked.length ?? 0);
   worstIn = (gs: string[]) => (gs.some((g) => this.itemsIn(g).some((i) => i.by === this.me && i.broke)) ? "warn" : gs.some((g) => this.needsIn(g)) ? "new" : "");
   news = $derived(this.#news.filter((e) => e.g === this.group && e.n > (this.#opened[e.id] ?? 0) && this.items.some((i) => i.id === e.id)));
   asks = $derived(this.wants.filter((w) => w.group === this.group));
@@ -412,6 +444,8 @@ class Store {
       if (first) this.#backTo();
       const hub = /^#github(-no)?$/.exec(location.hash);
       if (hub) { history.replaceState(null, "", p); let of = ""; try { of = sessionStorage.getItem("hubfor") ?? ""; sessionStorage.removeItem("hubfor"); } catch {} this.updating = this.find(of)?.by === this.me ? of : null; this.sheet = { kind: "github", no: !!hub[1] }; }
+      const plan = /^\/night\/([\w-]+)$/.exec(p)?.[1];
+      if (plan) { const x = this.plans.find((x) => x.id === plan); history.replaceState(null, "", "/"); this.view = "home"; if (x) { this.group = x.group; this.sheet = x.off ? null : { kind: "night", plan }; } else this.say("That game night isn't on any more"); return; }
       const id = /^\/a\/([a-z0-9]+)$/.exec(p)?.[1], sent = /^\/share\/([a-z0-9]+)$/.exec(p)?.[1];
       if (id) { const g = this.groups.find((g) => this.all[g.id]?.some((i) => i.id === id)); if (g) { this.group = g.id; this.itemId = id; this.view = "item"; this.looked(id); } else { this.view = "home"; history.replaceState(null, "", "/"); this.say("That isn't shared with you"); } }
       else if (sent) { const d = this.drafts.find((d) => d.id === sent); if (d) this.carryOn(d); else await this.#sentBefore(sent); }
@@ -506,6 +540,7 @@ class Store {
     try { await navigator.share({ title: i.name, url }); } catch (e) { if ((e as Error).name !== "AbortError") void this.copy(url, "Link copied. Send it to yourself"); }
   }
   async act(i: Item, v = "") {
+    if (this.sheet?.kind === "night") this.sheet = null;
     this.looked(i.id);
     if (!v && wrong(i) === "computer" && !hereToo(i.id)) return void (this.later = i.id);
     if (hold() === "computer" && this.wanted.includes(i.id)) void this.do("me.later", { app: i.id });

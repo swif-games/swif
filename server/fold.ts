@@ -4,6 +4,7 @@ import type { Item, Note, Who } from "../src/lib/data.ts";
 import * as r from "../src/lib/rules.ts";
 import { all, hash, one, run, setSetting, setting, tx } from "./db.ts";
 import { hide, show } from "./lock.ts";
+import type { PlanDoc } from "./plans.ts";
 import * as w from "./world.ts";
 
 const row = (u: Who) => one<w.Row>("select * from users where id = ?", u);
@@ -127,6 +128,11 @@ function move(a: Who, b: Who): string[] {
     run("update tells set by = ?, toward = ?, doc = ? where id = ?", it(t.by), it(t.toward), JSON.stringify(d), t.id);
   }
   for (const k of ["by", "taken"]) run(`update wants set doc = json_set(doc, '$.${k}', ?) where json_extract(doc, '$.${k}') = ?`, b, a);
+  for (const p of all<{ id: string; doc: string }>("select id, doc from plans where instr(doc, ?) > 0", a)) {
+    const d = JSON.parse(p.doc) as PlanDoc, { [a]: said, ...rest } = d.answers;
+    d.by = it(d.by); d.answers = rest; if (said) { const theirs = rest[b]; rest[b] = theirs?.no ? theirs : { at: { ...said.at, ...theirs?.at }, ...(said.no && !theirs ? { no: true } : {}) }; } if (d.by === b && rest[b]?.no) delete rest[b].no; for (const x of [...d.games, ...d.evenings]) if (x.by) x.by = it(x.by); if (d.off) d.off = { ...d.off, by: it(d.off.by), seen: set(d.off.seen)! };
+    run("update plans set doc = ? where id = ?", JSON.stringify(d), p.id);
+  }
   run("update log set who = ? where who = ?", b, a);
   run("delete from log where who = ? and n not in (select max(n) from log where who = ? group by grp, app, what)", b, b);
   run("delete from asked where json_extract(doc, '$.kind') = 'lost' and json_extract(doc, '$.who') = ?", a);

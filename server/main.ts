@@ -2,6 +2,7 @@ import { apps, data, site } from "./config.ts";
 import { daily } from "./backup.ts";
 import { keepTime, moveIn } from "./back.ts";
 import { keepUp } from "./hub.ts";
+import { keepNights } from "./plans.ts";
 import { start } from "./web.ts";
 import { sweepDaily, sweepOften } from "./usage.ts";
 import { host, hostLink, settle } from "./world.ts";
@@ -17,4 +18,4 @@ if (!host() && /\.localhost$/.test(site.hostname)) console.log(`\nOpen this to s
 // Nothing is cleared out before it has been backed up.
 if (process.env.SWIF_BACKUP) daily(process.env.SWIF_BACKUP, sweepDaily); else { setTimeout(sweepDaily, 6e5).unref(); setInterval(sweepDaily, 864e5).unref(); }
 for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => process.exit(0));
-keepTime(); keepUp(); sweepOften();
+keepTime(); keepUp(); sweepOften(); keepNights();

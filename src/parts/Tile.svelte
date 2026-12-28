@@ -14,6 +14,7 @@
   import { picture } from "./Cover.svelte";
   import Faces from "./Faces.svelte";
   import Icon from "./Icon.svelte";
+  import NightButton from "./NightButton.svelte";
   let { item: i, tag = "", top = false, one = false, area = "", nth = 0 }: { item: Item; tag?: string; /** The newest: larger, with its button always there. */ top?: boolean; /** The only one. */ one?: boolean; area?: string; nth?: number } = $props();
   let w = $state(0), h = $state(0), img = $state<HTMLImageElement>();
   /** The picture that came last, and its size. New each time one loads, so what's worked out from it is worked out again. */
@@ -70,10 +71,12 @@
   const ago = $derived(live.when === "Just now" && live.v !== i.versions.at(-1)?.v ? "just updated" : live.when.toLowerCase());
   /** Made for something other than what you're holding. With room for one, that goes first, unless the other needs you. */
   const off = $derived(wrong(i)), both = $derived(w > 330), needs = $derived(["Your turn", "Waiting for approval"].includes(tag));
+  /** Something to play with friends has a button to find a time for it. */
+  const plans = $derived(store.mayPlan(i));
   const here = $derived(store.inNow(i)), inIt = $derived(`${here.length > 2 ? `${here.length} friends are` : `${here.map((x) => people[x].name).join(" and ")} ${here.length > 1 ? "are" : "is"}`} in it now`);
 </script>
 
-<li class={[form, top && "top", says && "says", one && "one"]} style={area && `grid-area:${area}`} bind:clientWidth={w} bind:clientHeight={h} in:fly={{ y: 14, duration: ms(480), delay: ms(Math.min(nth, 12) * 35), opacity: 0 }}>
+<li class={[form, plans && "plans", top && "top", says && "says", one && "one"]} style={area && `grid-area:${area}`} bind:clientWidth={w} bind:clientHeight={h} in:fly={{ y: 14, duration: ms(480), delay: ms(Math.min(nth, 12) * 35), opacity: 0 }}>
   <button class="name" aria-label={i.name} onclick={() => store.go("item", i.id)}></button>
   <div class={["cover", here.length && "busy"]} style={under}>
     <img class="pic" {src} alt="" draggable="false" bind:this={img} onload={(e) => { const x = e.currentTarget as HTMLImageElement; ready = { src, w: x.naturalWidth, h: x.naturalHeight }; }} style="width:{w ? `${box[0]}px` : "100%"};height:{h ? `${box[1]}px` : "100%"};{form === "beside" ? "left:0" : "right:0"};{mask && `mask:${mask};mask-composite:intersect`}" />
@@ -89,6 +92,7 @@
     </div>
   </div>
   {#if !top && form !== "beside"}<div class="quick at" style="left:{pad}px;right:{pad}px;bottom:{pad - 2}px"><Action item={i} size="sm" /></div>{/if}
+  {#if plans}<div class="cal"><NightButton item={i} corner /></div>{/if}
 </li>
 
 <style>
@@ -108,6 +112,8 @@
   .tags { position: absolute; z-index: 1; top: 12px; left: 12px; display: flex; gap: 6px; } .tag { background: rgba(5, 8, 14, 0.75); transition: opacity 0.14s; }
   .for { gap: 6px; padding-left: 7px; } @container (max-width: 210px) { .busy .for { padding: 0 6px; } .busy .for span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   em { position: absolute; z-index: 2; top: 10px; right: 10px; padding: 3px; border-radius: 999px; background: rgba(5, 8, 14, 0.75); pointer-events: auto; } em :global(.faces) { display: flex; }
+  .cal { position: absolute; z-index: 3; top: 10px; right: 10px; transition: transform 0.4s var(--ease); } .top .cal { top: 14px; right: 14px; } li:hover .cal, .name:focus-visible ~ .cal { transform: translateY(-3px); } .plans em { top: 14px; right: 58px; } .top.plans em { top: 18px; right: 64px; }
+  @media (max-width: 640px) { .cal, .top .cal { top: 8px; right: 8px; } }
   .quick { opacity: 0; pointer-events: none; transition: opacity 0.2s; } .at { position: absolute; display: flex; } .at :global(.btn) { flex: 1; max-width: 240px; } .says .at :global(.btn) { flex: none; min-width: 128px; }
   /* What it is, on a shade as deep as the words, while the mouse is on it. The cover is only the picture until then. */
   .sub { position: absolute; z-index: 1; inset: 0 0 auto; padding: 13px 12px 72px 16px; opacity: 0; background: linear-gradient(180deg, rgba(5, 8, 14, 0.9), rgba(5, 8, 14, 0.76) calc(100% - 92px), rgba(5, 8, 14, 0.42) calc(100% - 52px), rgba(5, 8, 14, 0)); transition: opacity 0.14s; }
@@ -115,6 +121,10 @@
   .sub .long { font-size: 13.5px; -webkit-line-clamp: 4; line-clamp: 4; }
   .busy .sub { padding-top: 46px; } .busy .sub span { -webkit-line-clamp: 2; line-clamp: 2; } .busy .sub .long { -webkit-line-clamp: 3; line-clamp: 3; }
   @container (min-width: 230px) and (min-height: 300px) { .sub { padding: 16px 18px 92px 16px; } .sub span { font-size: 18px; } .sub .long { font-size: 15px; } .busy .sub { padding: 16px 80px 92px 16px; } .busy .sub span { -webkit-line-clamp: 3; line-clamp: 3; } }
+  /* Clear of the calendar button, and of friends' faces beside it. */
+  .plans .sub { padding-right: 60px; } @container (min-width: 230px) and (min-height: 300px) { .plans .busy .sub { padding-right: 124px; } }
+  /* On a small card the faces go under the button, and what it's made for is only its picture. */
+  @container (max-width: 230px) { .plans em { top: 56px; right: 10px; } .plans .busy .sub { padding: 13px 66px 72px 16px; } .plans .for { padding: 0 6px; } .plans .for span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   @container (max-height: 260px) { .sub span { font-size: 14px; -webkit-line-clamp: 2; line-clamp: 2; } .sub .long { font-size: 13px; -webkit-line-clamp: 3; line-clamp: 3; } }
   li:hover .cover, .name:focus-visible + .cover { transform: translateY(-3px); box-shadow: 0 0 0 1.5px rgba(143, 220, 240, 0.75), 0 0 34px -6px rgba(143, 220, 240, 0.4); }
   .name:focus-visible + .cover { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--cyan); }

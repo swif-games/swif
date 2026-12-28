@@ -20,6 +20,7 @@ import { cardAhead, cardPath, drawCard, invited, kindOf as picture } from "./car
 import type { Socket } from "node:net";
 import * as hub from "./hub.ts";
 import * as post from "./post.ts";
+import { calendar } from "./plans.ts";
 import * as w from "./world.ts";
 import { here, inApp, installer, linkView, state } from "./view.ts";
 
@@ -164,6 +165,7 @@ async function swif(q: IncomingMessage, res: Res, url: URL) {
   const who = me(q), from = home(ip(q));
   const enter = (u: Who, x: object = {}) => json(res, { ...x, ok: true }, 200, { "set-cookie": setCookie(COOKIE, w.session(u, "web", String(q.headers["user-agent"] ?? "").includes("SWIFDesktop") ? "swif app" : "Browser"), 60) });
   if (get) {
+    const cal = /^\/api\/night\/([\w-]+)\.ics$/.exec(path); if (cal) { const x = calendar(cal[1], need(who)); res.writeHead(200, { "content-type": "text/calendar; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-disposition": `attachment; filename="game-night.ics"; filename*=UTF-8''${encodeURIComponent(`${x.name.replace(/[\\/:*?"<>|]/g, "")}.ics`).replace(/['()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}` }); return void res.end(x.text); }
     if (path === "/api/me") return json(res, who ? { in: true, page: newest(), mail: post.on(), ...state(who) } : { in: false, /** Just set up, and nobody has been in yet. */ fresh: !w.host() && !one("select 1 from users"), mail: post.on(), installer: installer() });
     if (path === "/api/live") { const u = need(who); stay(q, res, { user: u, res, by: hash(cookies(q)[COOKIE]) }, () => around(u)); return around(u); }
     if (path === "/api/card") { const u = need(who); slow(`card ${u}`, 200, 6e5); const at = await cardAhead(u, url.searchParams.get("group"), url.searchParams.get("thing"), url.searchParams.has("all")) ?? resolve(built, "cards/site.png"); return file(q, res, at, statSync(at).size, { "content-type": typeOf(at), "cache-control": "private, no-cache" }); }

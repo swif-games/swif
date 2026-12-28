@@ -9,7 +9,7 @@ import { some } from "./sift.js";
 
 /** Something you can't do, said the way the page will say it. */
 export class Nope extends Error { status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }
-const nope = (m: string, status?: number): never => { throw new Nope(m, status); };
+export const nope = (m: string, status?: number): never => { throw new Nope(m, status); };
 const WEEK = 7 * 864e5;
 
 // ---- Who heard about it. The web part listens, and tells every open page to look again.
@@ -550,6 +550,8 @@ function alsoIn(me: Who, a: Args) {
 export function removePerson(g: Group, w: Who) {
   run("update members set gone = ? where grp = ? and user = ?", Date.now(), g.id, w);
   delete g.roles[w];
+  // What they were still finding a time for goes with them. A night that's settled stays, for everybody else who's coming.
+  run("delete from plans where grp = ? and json_extract(doc, '$.by') = ? and json_extract(doc, '$.off') is null and ifnull(json_extract(doc, '$.landed.at'), ?) > ?", g.id, w, Date.now(), Date.now() - 6e4);
   // A group link would let them straight back in.
   g.open = false; g.code = token();
   saveGroup(g);
@@ -573,7 +575,7 @@ export function dropGroup(id: string) {
   const made = all<{ id: string }>("select id from apps where grp = ?", id);
   for (const t of ["saves", "snaps", "tells", "hush", "jobs", "known"]) for (const x of made) run(`delete from ${t} where app = ?`, x.id);
   for (const x of made) box.drop(x.id);
-  for (const t of ["members", "invites", "apps", "wants", "log", "asked"]) run(`delete from ${t} where grp = ?`, id);
+  for (const t of ["members", "invites", "apps", "wants", "plans", "log", "asked"]) run(`delete from ${t} where grp = ?`, id);
   run("delete from drafts where json_extract(doc, '$.group') = ?", id);
   run("delete from groups where id = ?", id);
 }

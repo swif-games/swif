@@ -10,6 +10,7 @@
   import Faces from "../parts/Faces.svelte";
   import HubMark from "../parts/HubMark.svelte";
   import Icon from "../parts/Icon.svelte";
+  import NightButton from "../parts/NightButton.svelte";
   import Avatar from "../parts/Avatar.svelte";
   import Emblem from "../parts/Emblem.svelte";
   import GetLink from "../parts/GetLink.svelte";
@@ -86,6 +87,7 @@
   {#if wrong(i) === "computer"}<button class="btn lg" aria-haspopup="dialog" onclick={() => (store.later = i.id)}>{store.verb(i)} on your computer</button><button class="btn lg quiet here" onclick={() => store.actHere(i)}>{store.verb(i)} it here</button>
   {:else}<Action item={i} size="lg" />{#if wrong(i) === "phone" && reachable}<button class="btn lg quiet" aria-haspopup="dialog" onclick={() => (store.sheet = { kind: "scan", id: i.id })}>{store.verb(i)} on your phone</button>{/if}{/if}
   {#if mine && store.mayShare}<button class="btn lg quiet" onclick={() => store.openShare(i.id)}>{here ? "Share a new version" : "Change the address"}</button>{/if}
+  {#if store.mayPlan(i)}<NightButton item={i} words />{/if}
   {#if store.mayTell(i)}<button class="btn lg quiet tell" aria-haspopup="dialog" aria-label="Give feedback on {i.name}" onclick={() => store.openTell(i.id)}>Give feedback</button>{/if}
   {#if gone}<span class="now"><AppIcon id={i.id} size={32} /><b>{i.name}</b></span>{/if}
   <span class="mono dim">Version {now}{#if mine && store.follows(i)}, from GitHub{/if}</span>

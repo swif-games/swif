@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { apps, box, data, site } from "./config.ts";
 import { aiOf } from "./ai.ts";
 import { login, on as hubOn } from "./hub.ts";
+import { plansFor } from "./plans.ts";
 import { askedIn, filled, friendsMay, host, invitedTo, itemsIn, lookOf, mayStart, readLink, theirGroups, usedBy, user, waitingDrafts, type Invite, type Row, type TellRow } from "./world.ts";
 
 /** Which computers this swif has an app to hand out for. release.mjs in desktop/ gives them these names. */
@@ -55,6 +56,7 @@ export function state(me: Who) {
     return { ...d, id: t.id, app: t.app, by: t.by, to: t.toward, fresh: mine && d.fresh, unread: mine && d.unread, news: !mine && d.news, note: !mine && d.note };
   });
   const wants = groups.flatMap((g) => all<{ id: string; doc: string }>("select id, doc from wants where grp = ? order by rowid", g.id).map((w) => { const d = JSON.parse(w.doc); folk.add(d.by); return { ...d, id: w.id, group: g.id }; }));
+  const plans = groups.flatMap((g) => plansFor(me, g, whole[g.id].filter((i) => r.maySee(i, g, me)))); for (const p of plans) for (const x of [p.by, ...p.games.map((y) => y.by), ...p.evenings.map((e) => e.by)]) if (x) folk.add(x);
   const news = groups.flatMap((g) => all<{ n: number; who: Who; app: string; what: string }>("select n, who, app, what from log where grp = ? and n > ? and who <> ? order by n desc limit 30", g.id, u.left[g.id] ?? 0, me).filter((e) => see(e.app) && folk.has(e.who)).map((e) => ({ n: e.n, who: e.who, id: e.app, what: e.what, g: g.id })));
   return {
     me, email: row.pass ? row.email : null, came: !!u.came, seen: u.seen, off: u.off, yes: u.yes, /** Two weeks on, they've changed their mind. */ later: Object.entries(u.later ?? {}).filter(([id, at]) => at > Date.now() - 12096e5 && see(id)).map(([id]) => id), site: site.host, apps, box: !!box, hub: hubOn() ? login(me) ?? "" : null, ai: aiOf(me),
@@ -68,7 +70,7 @@ export function state(me: Who) {
         nomail: runs ? g.members.filter((w) => !one<Row>("select * from users where id = ?", w)?.pass) : [],
         invited: runs ? invitedTo(g.id).map((x) => ({ name: x.name, code: x.code, state: x.until < Date.now() ? "old" : "sent", until: day(x.until), thing: (JSON.parse(x.doc) as Invite).thing })) : [] };
     }),
-    items, wants, tells, news, drafts: waitingDrafts(me).map(({ set: _, left: _l, loose: _o, okay: _k, out: _u, undo: _b, chose: _c, leave: _v, ...d }) => ({ ...d, look: lookOf({ ...d, set: _ }), back: d.back && { ...d.back, set: undefined }, filled: d.back ? filled(d.id) : undefined })),
+    items, wants, plans, tells, news, drafts: waitingDrafts(me).map(({ set: _, left: _l, loose: _o, okay: _k, out: _u, undo: _b, chose: _c, leave: _v, ...d }) => ({ ...d, look: lookOf({ ...d, set: _ }), back: d.back && { ...d.back, set: undefined }, filled: d.back ? filled(d.id) : undefined })),
   };
 }
 /** What somebody sees before they join: who's in it, and what the whole group can open. */

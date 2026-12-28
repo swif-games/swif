@@ -25,6 +25,8 @@ create table if not exists saves (app text not null, owner text not null, k text
 create table if not exists snaps (app text not null, name text not null, doc text not null, primary key (app, name)) without rowid;
 create table if not exists tells (id text primary key, app text not null, by text not null, toward text not null, doc text not null);
 create table if not exists wants (id text primary key, grp text not null, doc text not null);
+create table if not exists plans (id text primary key, grp text not null, doc text not null);
+create index if not exists plans_grp on plans(grp);
 create table if not exists log (n integer primary key autoincrement, grp text not null, who text not null, app text not null, what text not null, at integer not null);
 create table if not exists asked (id text primary key, grp text not null, doc text not null);
 create table if not exists hush (app text not null, name text not null, v text not null, primary key (app, name)) without rowid;

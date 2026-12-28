@@ -9,6 +9,7 @@
   import Groups from "./Groups.svelte";
   import Logo from "./Logo.svelte";
   import Icon from "./Icon.svelte";
+  import NightButton from "./NightButton.svelte";
   let open = $state(false);
   let wide = $state(1280);
   let name = $state<HTMLButtonElement>();
@@ -51,7 +52,7 @@
       </div>
     {/if}
   </div>
-  <button class={["btn share", visiting && "quiet"]} aria-label="Share something" disabled={!store.mayShare} title={store.mayShare ? "" : "Whoever runs this group shares things here"} onclick={() => store.shareMore()}><Icon name="plus" size={17} /><span>Share<i>&nbsp;something</i></span></button>
+  <div class="shares"><button class={["btn share", visiting && "quiet"]} aria-label="Share something" disabled={!store.mayShare} title={store.mayShare ? "" : "Whoever runs this group shares things here"} onclick={() => store.shareMore()}><Icon name="plus" size={17} /><span>Share<i>&nbsp;something</i></span></button>{#if store.playable.length || store.going.length}<NightButton />{/if}</div>
   <div class="nav">
     <button class={[at === "home" && "on"]} aria-current={at !== "home" ? undefined : store.view === "item" ? "true" : "page"} onclick={() => store.go("home")}><Icon name="home" size={18} />Library</button>
     <button class={[at === "yours" && "on"]} aria-current={at !== "yours" ? undefined : store.view === "item" ? "true" : "page"} onclick={() => store.go("yours")}><Icon name="yours" size={18} />Made by you{#if store.broken.length}<i class="px warn"></i>{:else if store.toldIn(store.group).length || store.sentIn(store.group).length}<i class="px new"></i>{/if}</button>
@@ -95,7 +96,7 @@
   .menu button:hover { background: var(--bg-hover); }
   .menu :global(svg) { color: var(--text-2); }
   small { display: block; font-size: 13px; font-weight: 400; line-height: 1.35; font-family: var(--body); color: var(--text-2); }
-  .share { width: 100%; }
+  .shares { display: flex; align-items: center; gap: 8px; } .share { flex: 1; min-width: 0; padding-inline: 14px; }
   .nav button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 38px; padding: 0 12px; border-radius: 10px; color: var(--text-2); transition: background 0.2s, color 0.2s; }
   .nav button { font-size: 16px; font-weight: 500; }
   .nav .px { margin-left: auto; }
@@ -125,7 +126,8 @@
     .nav { grid-column: 1 / -1; display: flex; margin: 0 -8px; }
     .nav button { flex: 1 1 auto; justify-content: center; min-height: 42px; padding: 0 6px; gap: 7px; font-size: 13px; white-space: nowrap; }
     .nav .px { margin-left: 0; }
-    @media (max-width: 520px) { .share i { display: none; } }
+    /* The group's name needs the room, so both are round ones. */
+    @media (max-width: 520px) { .share i { display: none; } .shares:has(:global(.round)) .share { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; } .shares:has(:global(.round)) .share span { display: none; } }
     @media (max-width: 380px) { .nav { margin: 0 -10px; } .nav button { padding: 0 4px; } .nav button :global(svg) { display: none; } }
   }
 </style>

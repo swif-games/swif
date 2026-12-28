@@ -11,6 +11,8 @@
   import Nothing from "../parts/Nothing.svelte";
   import Tile from "../parts/Tile.svelte";
   import { hold } from "../lib/suits.svelte";
+  import { askDays, clock, firstOf, onDay } from "../lib/plans";
+  let wide = $state(innerWidth);
   let wish = $state("");
   function ask(e: SubmitEvent) {
     e.preventDefault();
@@ -31,8 +33,20 @@
     return t.again ? `${who} says ${app} still isn't right` : t.said.length ? `${who} wrote back about ${app}` : `${who} left feedback on ${app}`;
   });
   const answered = (t: Tell) => { const who = people[t.to].name, app = store.find(t.app)?.name; return t.state === "done" ? (t.kind === "wrong" ? `${who} fixed what you reported in ${app}` : `${who} added your idea to ${app}`) : `${who} replied to your feedback on ${app}`; };
-  type Notice = { px: string; text: string; go: string; on: () => void; /** Good to know, and nothing to do. */ calm?: boolean; /** The one app it's about. */ app?: { id: string; name?: string; icon?: string; pic?: string; land?: string } };
+  /** A game night on its way: what it asks, or when it is. On a phone the days are short, so they fit. */
+  const nightly = $derived<Notice[]>(store.plans.filter((p) => p.group === store.group).flatMap((p): Notice[] => {
+    const i = store.find(p.app), who = people[p.by]?.name; if (!i) return p.gone ? [{ px: "new", text: `${p.gone} was taken out, so its game night is off`, go: "Got it", calm: true, wraps: true, on: () => void store.do("plan.heard", { id: p.id }) }] : [];
+    const say = (px: string, text: string, go: string, calm = false, on = () => void (store.sheet = { kind: "night", plan: p.id })) => [{ px, text, go, calm, on, app: i, wraps: true }];
+    if (p.off) return say("new", `${who} called off ${i.name}`, "Got it", true, () => void store.do("plan.heard", { id: p.id }));
+    if (p.landed) return store.asksMe(p) ? say("new", `${i.name}, ${onDay(p.landed)} at ${clock(p.landed)}. Can you come?`, "Answer") : !store.coming(p) ? [] : p.started ? say("on", `${i.name} is on now`, "See it") : say("on", `${i.name}, ${onDay(p.landed)} at ${clock(p.landed)}`, "See it", true);
+    if (p.failed) return p.by === store.me ? say("new", `No time suits enough people for ${i.name}`, "See it") : [];
+    const asks = p.evenings.filter((e) => p.ask.includes(e.id)); if (!asks.length) return [];
+    const idea = (p.mine || p.by === store.me) && asks.find((e) => e.by);
+    return say("new", idea ? `${people[idea.by!]?.name} suggests ${onDay(firstOf(idea, p.offer))} for ${i.name}. Can you?` : `${i.by === p.by ? "Try " : ""}${i.name} with ${who}? ${askDays(asks.map((e) => firstOf(e, p.offer)), wide <= 640)}`, "Answer");
+  }));
+  type Notice = { px: string; text: string; go: string; on: () => void; /** Good to know, and nothing to do. */ calm?: boolean; /** On a phone it may take two lines. */ wraps?: boolean; /** The one app it's about. */ app?: { id: string; name?: string; icon?: string; pic?: string; land?: string } };
   const notices = $derived<Notice[]>([
+    ...nightly,
     ...(store.nomail && !store.joined ? [{ px: "new", text: "Add your email, so you can get back in", go: "Add it", on: () => (store.sheet = { kind: "me", mail: true }) }] : []),
     ...store.crew.asked.filter((a) => !a.who || store.crew.members.includes(a.who)).map((a) => ({
       px: a.kind === "stolen" ? "warn" : "new",
@@ -52,7 +66,6 @@
     ...store.answers.map((t) => ({ px: "on", text: answered(t), go: "See it", on: () => store.go("item", t.app), calm: true, app: store.find(t.app) })),
   ]);
   const needs = $derived(notices.filter((n) => !n.calm).length);
-  let wide = $state(innerWidth);
   const room = $derived(wide > 1220 ? 3 : wide > 1060 ? 2 : 1);
   let more = $state(false), allNews = $state(false);
   /** Days since. */
@@ -122,7 +135,7 @@
 {#if notices.length}
   <section class={["need", more && "all"]} aria-label="Needs you">
     {#if needs > 1}<h2>{needs} things need you</h2>{/if}
-    {#each more ? notices : notices.slice(0, room) as n (n.text)}<button onclick={n.on}>{#if n.app}<AppIcon {...n.app} />{:else}<i class="px {n.px}"></i>{/if}<span>{n.text}</span>{#if notices.length === 1}<b>{n.go}</b>{/if}</button>{/each}
+    {#each more ? notices : notices.slice(0, room) as n, k (`${n.text} ${notices.slice(0, k).filter((x) => x.text === n.text).length}`)}<button class={[n.wraps && "wraps"]} onclick={n.on}>{#if n.app}<AppIcon {...n.app} />{:else}<i class="px {n.px}"></i>{/if}<span>{n.text}</span>{#if notices.length === 1}<b>{n.go}</b>{/if}</button>{/each}
     {#if notices.length > room}<button class="rest" aria-expanded={more} onclick={() => (more = !more)}>{more ? "Show fewer" : `${notices.length - room} more`}</button>{/if}
   </section>
 {/if}
@@ -222,6 +235,7 @@
   .yours { gap: 0; } .yours span { margin-left: 11px; color: var(--text); } .yours button { flex: none; } .yours b { margin-left: 14px; } .yours .shut { justify-content: center; width: 40px; margin: 0 -12px 0 auto; }
   /* Where it won't fit on one line, the buttons go under what it says. */
   @media (max-width: 1240px) { .yours { flex-wrap: wrap; padding-block: 10px 4px; } .yours .in { flex: 1 1 calc(100% - 78px); white-space: normal; } .yours .shut { order: 1; margin-left: 4px; } .yours button:not(.shut) { order: 2; } .yours .in + button { margin-left: 33px; } .yours .in + button b { margin-left: 0; } }
+  @media (max-width: 640px) { .need:not(.all):has(.wraps) h2 { display: none; } .need .wraps { height: auto; min-height: 44px; padding: 8px 0; text-align: left; } .need .wraps span:not(:global(.appicon)) { white-space: normal; text-wrap: balance; } }
   .need .rest { flex: none; margin-left: auto; color: var(--text); }
   .all { flex-wrap: wrap; padding-block: 4px; } .all button { height: 32px; }
   .news { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; border-bottom: 1px solid var(--line); font-family: var(--body); color: var(--text-2); }

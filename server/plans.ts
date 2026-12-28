@@ -1,0 +1,159 @@
+// Game nights. Somebody offers a few nights and times, friends say which ones work, and it settles on the one most of them can make.
+import type { Group, Item, Who } from "../src/lib/data.ts";
+import { ENOUGH, reckon, unsaid, type Answer, type Evening, type Plan } from "../src/lib/plans.ts";
+import * as r from "../src/lib/rules.ts";
+import { all, one, run, token, tx } from "./db.ts";
+import { app, canSee, does, inGroup, nope, told } from "./world.ts";
+
+const MINUTE = 6e4, HOUR = 36e5, DAY = 864e5;
+/** How long it stays up once it has started. */
+const LASTS = 3 * HOUR;
+
+export type PlanDoc = {
+  by: Who; app: string; made: number; evenings: Evening[]; answers: Record<Who, Answer>; games: { app: string; by: Who }[];
+  /** The time it settled on, and when. For a minute after, a changed answer can still move it. */ landed?: { t: number; at: number };
+  /** Called off, and who has seen that. */ off?: { by: Who; at: number; seen: Who[]; /** What the game was called, when it was taken out and that ended it. */ gone?: string };
+};
+type Row = { id: string; grp: string; doc: string };
+
+/** Everyone who's asked: whoever can open the game, including people who join later. */
+const asked = (i: Item, g: Group) => g.members.filter((w) => r.maySee(i, g, w));
+/** Something to play together, that friends can open already. */
+const playable = (i: Item, g: Group) => i.kind === "Game" && !i.asking && asked(i, g).length > 1;
+const here = (id: string) => !!one("select 1 from apps where id = ? and gone is null", id);
+const read = (row: Row) => ({ id: row.id, grp: row.grp, d: JSON.parse(row.doc) as PlanDoc });
+const save = (id: string, d: PlanDoc) => run("update plans set doc = ? where id = ?", JSON.stringify(d), id);
+const plansIn = (g: string) => all<Row>("select * from plans where grp = ? order by rowid", g).map(read);
+/** Settled for good, so a late answer only says who's coming. */
+const final = (d: PlanDoc, now: number) => !!d.landed && (now - d.landed.at >= MINUTE || d.landed.t <= now);
+/** Where it stands with today's answers. */
+function settle(d: PlanDoc, people: Who[], now: number) {
+  if (final(d, now)) return;
+  const t = reckon({ ...d, people }, now).landed;
+  if (t !== d.landed?.t) d.landed = t ? { t, at: now } : undefined;
+}
+const last = (d: PlanDoc) => Math.max(...d.evenings.flatMap((e) => e.times));
+/** Whether there's nothing left of it to show. */
+const over = (d: PlanDoc, now: number) => (!d.off && !here(d.app)) || now > (d.landed ? d.landed.t + LASTS : last(d));
+
+/** A plan somebody is asked about, and may still change. */
+function plan(id: unknown, me: Who) {
+  const row = one<Row>("select * from plans where id = ?", String(id)), x = row && read(row);
+  if (!x || x.d.off || over(x.d, Date.now())) return nope("That game night isn't on any more.", 404);
+  const { i, g } = canSee(x.d.app, me);
+  return { ...x, i, g, people: asked(i, g) };
+}
+/** The times somebody offered, with anything odd or already past left out. */
+function times(list: unknown, had: Set<number>) {
+  const now = Date.now(), out = [...new Set((Array.isArray(list) ? list : []).slice(0, 24).map(Number))].filter((t) => Number.isSafeInteger(t) && t % MINUTE === 0 && t > now && t < now + 15 * DAY && !had.has(t)).sort((a, b) => a - b).filter((t, _, l) => t - l[0] < DAY).slice(0, 12);
+  for (const t of out) had.add(t);
+  return out;
+}
+
+Object.assign(does, {
+  "plan.start": (me: Who, a: Record<string, unknown>) => {
+    const { i, g } = canSee(a.app, me), had = new Set<number>(), now = Date.now();
+    if (i.kind !== "Game") nope("Game nights are only for games."); if (!playable(i, g)) nope("There's nobody to ask yet.");
+    const evenings: Evening[] = (Array.isArray(a.evenings) ? a.evenings : []).slice(0, 7).map((l) => times(l, had)).filter((l) => l.length).sort((x, y) => x[0] - y[0]).map((l) => ({ id: token(6), times: l }));
+    if (!evenings.length) nope("Pick a time that hasn't passed yet.");
+    const there = plansIn(g.id).filter((p) => !p.d.off && !over(p.d, now));
+    if (there.some((p) => p.d.app === i.id)) nope(`There's already a game night for ${i.name}.`, 409);
+    if (there.filter((p) => p.d.by === me && r.maySee(app(p.d.app).i, g, me)).length >= 5) nope("You have five game nights going already. Call one off first.");
+    const id = token(10);
+    run("insert into plans values (?, ?, ?)", id, g.id, JSON.stringify({ by: me, app: i.id, made: now, evenings, answers: { [me]: { at: Object.fromEntries(evenings.map((e) => [e.id, e.times])) } }, games: [{ app: i.id, by: me }] } satisfies PlanDoc));
+    told(g.id); return { plan: id };
+  },
+  "plan.answer": (me: Who, a: Record<string, unknown>) => {
+    const { id, d, g, people } = plan(a.id, me), now = Date.now(), sent = (a.at && typeof a.at === "object" ? a.at : {}) as Record<string, unknown>;
+    if (a.no) { if (d.by === me) nope("It's your game night. You can call it off instead."); d.answers[me] = { at: {}, no: true }; }
+    else {
+      const at = { ...d.answers[me]?.at };
+      for (const e of d.evenings) if (Object.hasOwn(sent, e.id) && Array.isArray(sent[e.id])) at[e.id] = e.times.filter((t) => (sent[e.id] as unknown[]).includes(t));
+      if (a.idea !== undefined) {
+        if (final(d, now)) nope("The time was just settled, so it's too late for another night.", 409);
+        if (d.evenings.length >= 7 || d.evenings.some((e) => e.by === me)) nope("You've already suggested a night.");
+        const l = times(a.idea, new Set(d.evenings.flatMap((e) => e.times))); if (!l.length) nope("Pick a time that hasn't passed yet.");
+        const e: Evening = { id: token(6), times: l, by: me }; d.evenings = [...d.evenings, e].sort((x, y) => x.times[0] - y.times[0]); at[e.id] = l;
+      }
+      if (!Object.keys(at).length) nope("Say yes or no to a night first.");
+      d.answers[me] = { at };
+    }
+    settle(d, people, now); save(id, d); told(g.id);
+  },
+  /** Whoever asked doesn't have to wait for everybody. */
+  "plan.settle": (me: Who, a: Record<string, unknown>) => {
+    const { id, d, g, people } = plan(a.id, me), now = Date.now(), t = Number(a.t); if (d.by !== me) nope("Only whoever asked can do that.", 403);
+    if (final(d, now)) nope("The time is settled already.");
+    if (t <= now || (reckon({ ...d, people }, now).here[t]?.length ?? 0) < ENOUGH) nope("Not enough people can make that time.");
+    d.landed = { t, at: 0 }; save(id, d); told(g.id);
+  },
+  "plan.game": (me: Who, a: Record<string, unknown>) => {
+    const { id, d, g, people } = plan(a.id, me), had = d.games.find((x) => x.app === a.app);
+    if (a.off) { if (!had || had.app === d.app) return; if (had.by !== me && d.by !== me) nope("Only whoever added it can take it out.", 403); d.games = d.games.filter((x) => x !== had); }
+    else {
+      if (had) return; const x = canSee(a.app, me); if (x.g.id !== g.id || !playable(x.i, x.g)) nope("That one can't be added.");
+      if (people.some((w) => !r.maySee(x.i, g, w))) nope(`Not everyone who's asked can open ${x.i.name}.`);
+      if (d.games.length >= 12) nope("That's plenty for one night."); d.games.push({ app: x.i.id, by: me });
+    }
+    save(id, d); told(g.id);
+  },
+  "plan.off": (me: Who, a: Record<string, unknown>) => {
+    const { id, d, g } = plan(a.id, me); if (d.by !== me && !r.runs(g, me)) nope("Only whoever asked can call it off.", 403);
+    // Anybody who meant to come hears about it. When there's nobody like that, it just goes.
+    if (Object.entries(d.answers).some(([w, x]) => w !== me && planned(d, x))) { d.off = { by: me, at: Date.now(), seen: [me] }; save(id, d); } else run("delete from plans where id = ?", id);
+    told(g.id);
+  },
+  "plan.heard": (me: Who, a: Record<string, unknown>) => {
+    const row = one<Row>("select * from plans where id = ?", String(a.id)); if (!row) return; const { id, d, grp } = read(row); inGroup(grp, me);
+    if (d.off && !d.off.seen.includes(me)) { d.off.seen.push(me); save(id, d); told(grp); }
+  },
+});
+/** They said yes to the time it settled on, or to any of them while it hadn't. */
+const planned = (d: PlanDoc, x?: Answer) => !!x && !x.no && Object.values(x.at).some((l) => (d.landed ? l.includes(d.landed.t) : l.length));
+
+/** What one person gets to know. Who hasn't answered and who can't come is only for whoever asked. Everybody else gets a number. */
+export function plansFor(me: Who, g: Group, items: Item[], now = Date.now()): Plan[] {
+  return plansIn(g.id).flatMap(({ id, d }): Plan[] => {
+    const i = items.find((x) => x.id === d.app); if ((!i && !d.off?.gone) || over(d, now)) return [];
+    const head = { id, group: g.id, app: d.app, by: d.by, landed: d.landed?.t }, my = d.answers[me];
+    if (d.off) return planned(d, my) && !d.off.seen.includes(me) ? [{ ...head, by: d.off.by, off: true, gone: d.off.gone, evenings: [], times: {}, open: {}, offer: {}, ask: [], games: [], left: 0, all: 0, on: false, failed: false, mayEnd: false }] : [];
+    if (!i) return [];
+    const people = asked(i, g), x = reckon({ ...d, people }, now), done = d.landed && d.evenings.find((e) => e.times.includes(d.landed!.t))!;
+    const { [me]: _, ...rest } = d.answers, without = reckon({ ...d, people, answers: rest }, now), firm = final(d, now);
+    const open = done ? { [done.id]: [d.landed!.t] } : x.open, offer: Record<string, number[]> = firm ? { [done!.id]: [d.landed!.t] } : Object.fromEntries(Object.entries(without.open).filter(([, l]) => l.length));
+    const wait = done ? unsaid(people, d.answers, done.id) : x.waiting, no = people.filter((w) => d.answers[w] && !wait.includes(w) && (d.answers[w].no || !Object.values(d.answers[w].at).some((l) => l.length)));
+    return [{
+      ...head, firm, started: !!d.landed && d.landed.t <= now, evenings: d.evenings, times: x.here, open, offer, mine: my, on: x.on || !!d.landed, failed: !d.landed && x.failed, best: x.best, left: wait.filter((w) => w !== me).length, all: people.length - 1,
+      ask: my?.no ? [] : Object.keys(done ? open : offer).filter((e) => !my?.at[e]), games: d.games.filter((y) => items.some((z) => z.id === y.app)), mayEnd: d.by === me || r.runs(g, me),
+      ...(d.by === me ? { wait, no, cant: done ? people.filter((w) => !wait.includes(w) && !no.includes(w) && !x.here[d.landed!.t].includes(w)) : [] } : {}),
+    }];
+  });
+}
+
+/** The settled time, for a calendar: two hours, with a reminder an hour before. */
+export function calendar(id: unknown, me: Who) {
+  const { d, i, g } = plan(id, me); if (!d.landed) return nope("The time isn't settled yet.", 409);
+  const at = (t: number) => new Date(t).toISOString().replace(/[-:]|\.\d+/g, ""), text = (s: string) => s.replace(/[\\;,]/g, "\\$&").replace(/\s+/g, " "), title = `${i.name} with ${g.name}`;
+  // A line in one of these holds 75 bytes, and the rest goes on the next, after a space.
+  const fold = (l: string) => { const out = [""]; for (const c of l) { if (Buffer.byteLength(out.at(-1)! + c) > 73) out.push(" "); out[out.length - 1] += c; } return out.join("\r\n"); };
+  return { name: title, text: ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//swif//game night//EN", "BEGIN:VEVENT", `UID:${String(id)}@swif`, `DTSTAMP:${at(Date.now())}`, `DTSTART:${at(d.landed.t)}`, `DTEND:${at(d.landed.t + 2 * HOUR)}`, `SUMMARY:${text(title)}`, "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${text(title)}`, "TRIGGER:-PT1H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].map(fold).join("\r\n") };
+}
+
+/** Time moves these along too: they settle, start and end by themselves, and open pages hear about it. */
+const shown = new Map<string, string>();
+export function tick(now = Date.now()) {
+  for (const row of all<Row>("select * from plans")) try { tx(() => {
+    const { id, grp, d } = read(row), drop = () => { run("delete from plans where id = ?", id); shown.delete(id); told(grp); };
+    // Its game was taken out. Anybody who meant to come hears that it's off.
+    if (!d.off && !here(d.app) && now <= last(d) + LASTS && Object.entries(d.answers).some(([w, x]) => w !== d.by && planned(d, x))) { d.off = { by: d.by, at: now, seen: [], gone: one<{ name: string }>("select json_extract(doc, '$.name') name from apps where id = ?", d.app)?.name ?? "The game" }; save(id, d); shown.delete(id); return told(grp); }
+    if (over(d, now)) return drop();
+    if (d.off) return;
+    const { i, g } = app(d.app), people = asked(i, g);
+    // Whoever asked can't open the game any more. While there's no time yet, it goes with them.
+    if (!people.includes(d.by) && !final(d, now)) return drop();
+    const was = JSON.stringify(d.landed); settle(d, people, now); if (JSON.stringify(d.landed) !== was) save(id, d);
+    const x = reckon({ ...d, people }, now), looks = JSON.stringify([d.landed?.t, final(d, now), !!d.landed && d.landed.t <= now, x.open, x.best]);
+    if (shown.has(id) ? shown.get(id) !== looks : JSON.stringify(d.landed) !== was) told(grp); shown.set(id, looks);
+  }); } catch (e) { console.error(new Date().toISOString(), "game night", row.id, e); }
+}
+export const keepNights = () => void setInterval(() => { try { tick(); } catch (e) { console.error(new Date().toISOString(), "game nights", e); } }, Number(process.env.SWIF_NIGHTS_MS ?? 2e4)).unref();
