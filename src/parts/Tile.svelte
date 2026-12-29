@@ -112,8 +112,8 @@
   .nm:has(.typed) { max-width: none !important; } .nm :global(img) { max-width: 100%; }
   .line { display: -webkit-box; max-width: 46ch; margin-top: 10px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; font-size: var(--l); line-height: 1.42; color: var(--text-1); text-wrap: balance; } li:not(.top) .line { -webkit-line-clamp: 2; line-clamp: 2; }
   .who { display: flex; align-items: center; gap: 8px; max-width: 100%; margin-top: 10px; font-size: 14px; line-height: 1.4; color: var(--text-1); white-space: nowrap; } .who span { overflow: hidden; text-overflow: ellipsis; } .who b { font-weight: 600; color: var(--text); } .who i { font-style: normal; color: var(--cream); }
-  /* On a line of its own from the edge, because it's the game's and not the maker's. */
-  .who:has(.hours) { flex-wrap: wrap; align-content: center; row-gap: 2px; } .who:has(.hours) span:not(.hours) { flex: 1; min-width: 0; } .hours { flex: 0 0 100%; line-height: 18px; }
+  /* On a line of its own above the maker, because it's the game's and not theirs. */
+  .who:has(.hours) { flex-wrap: wrap; align-content: center; row-gap: 8px; } .who:has(.hours) span:not(.hours) { flex: 1; min-width: 0; } .hours { order: -1; flex: 0 0 100%; line-height: 18px; }
   .act { margin-top: 22px; pointer-events: auto; } .beside .in { grid-template-columns: minmax(0, 1fr); } .act.quick { position: absolute; top: 100%; }
   .beside:not(.top) .in { top: auto !important; bottom: 50% !important; translate: 0 50%; }
   .tags { position: absolute; z-index: 1; top: 12px; left: 12px; display: flex; gap: 6px; } .tag { background: rgba(5, 8, 14, 0.75); transition: opacity 0.14s; }
@@ -121,8 +121,8 @@
   em { position: absolute; z-index: 2; top: 10px; right: 10px; padding: 3px; border-radius: 999px; background: rgba(5, 8, 14, 0.75); pointer-events: auto; } em :global(.faces) { display: flex; }
   .cal { position: absolute; z-index: 3; }
   .plans:not(.top, .beside) .who { box-sizing: border-box; min-height: 40px; margin-top: 4px; padding-right: 50px; } @media (max-width: 640px) { .plans:not(.top, .beside) .who { min-height: 44px; } }
-  /* The hours under the name, and whoever made it level with the button, clear of the one that comes up under the mouse. */
-  .plans:not(.top, .beside) .who:has(.hours) { row-gap: 8px; margin-top: 8px; padding-bottom: 9px; } .plans:not(.top, .beside) .hours { order: -1; } @media (max-width: 640px) { .plans:not(.top, .beside) .who:has(.hours) { padding-bottom: 11px; } }
+  /* With hours, whoever made it is level with the button, and clear of the one that comes up under the mouse. */
+  .plans:not(.top, .beside) .who:has(.hours) { margin-top: 8px; padding-bottom: 9px; } @media (max-width: 640px) { .plans:not(.top, .beside) .who:has(.hours) { padding-bottom: 11px; } }
   .plans .at :global(.btn) { height: 40px; }
   .top .act { display: flex; align-items: center; gap: 10px; }
   .quick { opacity: 0; pointer-events: none; transition: opacity 0.2s; } .at { position: absolute; display: flex; } .at :global(.btn) { flex: 1; max-width: 240px; } .says .at :global(.btn) { flex: none; min-width: 128px; }

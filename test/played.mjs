@@ -43,6 +43,11 @@ try {
   await mia.p.setViewport({ width: 1280, height: 860 }); await sleep(500); ok("the hours are never cut off, however narrow", !thin.length, JSON.stringify(thin));
   const under = []; for (const { n } of l) { const at = await mia.p.evaluate((n) => { const li = [...document.querySelectorAll("li.plans")].find((x) => x.querySelector("button.name").ariaLabel === n); li.scrollIntoView({ block: "center" }); const b = li.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 3]; }, n); await mia.p.mouse.move(...at); await sleep(700); const x = (await laid()).find((x) => x.n === n); if (x.play || !x.in) under.push(x); await mia.shot(`p9-${n.toLowerCase().replace(/\W+/g, "-")}`); }
   ok("with the mouse on it, Play covers none of the words", !under.length, JSON.stringify(under));
+  // ---- The big card, and one all alone, lay it out the same way
+  const tall = () => mia.p.evaluate(() => [...document.querySelectorAll("li:is(.top, .beside)")].filter((li) => li.querySelector(".hours")).map((li) => { const box = (q) => li.querySelector(q).getBoundingClientRect(), hours = box(".hours"), by = box(".who > span:nth-child(2)"), face = box(".who .avatar"), act = box(".act"), above = box(li.querySelector(".line") ? ".line" : ".nm"); return { n: li.querySelector("button.name").ariaLabel, above: Math.round(hours.top - above.bottom), under: Math.round(face.top - hours.bottom), act: Math.round(act.top - by.bottom) }; }));
+  const newest = await share(sam, "Mudborn", "Game"); put(newest, 20); const big = [];
+  for (const [width, height] of [[1280, 860], [1920, 1000], [390, 844]]) { await mia.p.setViewport({ width, height }); await mia.go("/"); await mia.sees("Most played"); await sleep(900); const x = (await tall())[0]; big.push({ width, ...x }); await mia.shot(`p10-big-${width}`); }
+  ok("the big card has the hours above the maker too, with room", big.every((x) => x.n === "Mudborn" && x.above >= 7 && x.under >= 6 && x.act >= 14), JSON.stringify(big));
   ok("no page went wrong", !mia.errors.length && !sam.errors.length, [...mia.errors, ...sam.errors].join());
 } catch (e) { ok("it got to the end", false, e.stack.slice(0, 400)); }
 db.close(); await s.end(); done();
