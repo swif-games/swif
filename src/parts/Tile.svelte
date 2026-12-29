@@ -76,8 +76,8 @@
   const plans = $derived(store.mayPlan(i)), tight = $derived(plans && !top && w < 240);
   /** Its line stands for the game, so whoever made it says "By". */
   const maker = $derived(i.first ?? i.by), by = $derived(maker === store.me ? "you" : store.nick(maker));
-  /** A small one has no room for the word beside a longer time. */
-  const time = $derived(howLong(i.played?.min ?? 0)), hours = $derived(time && `${time}${tight && time.length > 8 && w < 200 ? "" : " played"}`);
+  /** A small one has no room for the word beside a longer time, and the smallest none for the time. */
+  const time = $derived(tight && w < 150 ? "" : howLong(i.played?.min ?? 0)), hours = $derived(time && `${time}${tight && time.length > (w < 170 ? 6 : 8) && w < 200 ? "" : " played"}`);
   const here = $derived(store.inNow(i)), inIt = $derived(`${here.length > 2 ? `${here.length} friends are` : `${here.map((x) => people[x].name).join(" and ")} ${here.length > 1 ? "are" : "is"}`} in it now`);
 </script>
 
