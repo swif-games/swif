@@ -92,7 +92,7 @@
     <div class="in" style="{words};--l:{top ? 18 : 15}px">
       <div class="nm" style="max-width:{wide}px;--tall:{one ? 190 : top ? 130 : 84}px">{#if i.mark}<b><Called name={i.name} mark={i.mark} /></b>{:else}<b class="typed" use:fit={{ max: size, min: Math.min(size, top ? 34 : 21), lines: 2, lh: 0.98, text: `${i.name}${size}` }}>{i.name}</b>{/if}</div>
       {#if says}<p class="line">{says}</p>{/if}
-      <p class="who"><Avatar who={maker} size={22} /><span title={people[maker].name}>{#if tight}{#if store.needsUpdate(i)}<i>update</i>{:else}By <b>{by}</b>{/if}{:else}By <b>{by}</b>, {#if store.needsUpdate(i)}<i>update waiting</i>{:else}{ago}{/if}{/if}</span>{#if hours}<span class="hours">{hours}</span>{/if}</p>
+      <p class="who"><Avatar who={maker} size={22} /><span title={people[maker].name}>{#if tight}{#if store.needsUpdate(i)}<i>update</i>{:else}By <b>{by}</b>{/if}{:else if plans && !top && w < 300 && store.needsUpdate(i)}<i>update waiting</i>{:else}By <b>{by}</b>, {#if store.needsUpdate(i)}<i>update waiting</i>{:else}{ago}{/if}{/if}</span>{#if hours}<span class="hours">{hours}</span>{/if}</p>
       {#if top || form === "beside"}<div class={top ? "act" : "act quick"}><Action item={i} size="lg" />{#if top && plans}<NightButton item={i} corner big wide={w > 430} />{/if}</div>{/if}
     </div>
   </div>
@@ -121,6 +121,8 @@
   em { position: absolute; z-index: 2; top: 10px; right: 10px; padding: 3px; border-radius: 999px; background: rgba(5, 8, 14, 0.75); pointer-events: auto; } em :global(.faces) { display: flex; }
   .cal { position: absolute; z-index: 3; }
   .plans:not(.top, .beside) .who { box-sizing: border-box; min-height: 40px; margin-top: 4px; padding-right: 50px; } @media (max-width: 640px) { .plans:not(.top, .beside) .who { min-height: 44px; } }
+  /* The hours under the name, and whoever made it level with the button, clear of the one that comes up under the mouse. */
+  .plans:not(.top, .beside) .who:has(.hours) { row-gap: 8px; margin-top: 8px; padding-bottom: 9px; } .plans:not(.top, .beside) .hours { order: -1; } @media (max-width: 640px) { .plans:not(.top, .beside) .who:has(.hours) { padding-bottom: 11px; } }
   .plans .at :global(.btn) { height: 40px; }
   .top .act { display: flex; align-items: center; gap: 10px; }
   .quick { opacity: 0; pointer-events: none; transition: opacity 0.2s; } .at { position: absolute; display: flex; } .at :global(.btn) { flex: 1; max-width: 240px; } .says .at :global(.btn) { flex: none; min-width: 128px; }
