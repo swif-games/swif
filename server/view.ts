@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { apps, box, data, site } from "./config.ts";
 import { aiOf } from "./ai.ts";
 import { login, on as hubOn } from "./hub.ts";
+import { played } from "./played.ts";
 import { plansFor } from "./plans.ts";
 import { askedIn, filled, friendsMay, host, invitedTo, itemsIn, lookOf, mayStart, readLink, theirGroups, usedBy, user, waitingDrafts, type Invite, type Row, type TellRow } from "./world.ts";
 
@@ -44,7 +45,7 @@ export function state(me: Who) {
   for (const g of groups) {
     whole[g.id] = itemsIn(g.id);
     const mine = whole[g.id].filter((i) => r.maySee(i, g, me));
-    items[g.id] = mine.map((i) => forMe(i, g, me));
+    items[g.id] = mine.map((i) => ({ ...forMe(i, g, me), played: i.kind === "Game" && i.host.on !== "web" ? played(i.id, i.made) : undefined }));
     if (r.runs(g, me)) for (const i of whole[g.id]) if (!mine.includes(i) && i.only?.length) (hidden[g.id] ??= {})[i.by] = ((hidden[g.id] ??= {})[i.by] ?? 0) + 1;
     for (const w of g.members) folk.add(w);
     for (const i of mine) for (const w of [i.by, i.first, i.touched, i.broke?.who, ...i.notes.map((n) => n.by)]) if (w) folk.add(w);

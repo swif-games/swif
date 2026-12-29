@@ -5,6 +5,7 @@
   import { fit } from "../lib/fit";
   import { foot, side, tint } from "../lib/edge";
   import { ms } from "../lib/motion";
+  import { howLong } from "../lib/played";
   import { lineOf } from "../lib/rules";
   import { store } from "../lib/store.svelte";
   import { sign, tag as says_, wrong } from "../lib/suits.svelte";
@@ -73,6 +74,10 @@
   const off = $derived(wrong(i)), both = $derived(w > 330), needs = $derived(["Your turn", "Waiting for approval"].includes(tag));
   /** Something to play with friends has a button to find a time for it, always bottom right. On a small one that leaves room for who, not when. */
   const plans = $derived(store.mayPlan(i)), tight = $derived(plans && !top && w < 240);
+  /** Its line stands for the game, so whoever made it says "By". */
+  const maker = $derived(i.first ?? i.by), by = $derived(maker === store.me ? "you" : store.nick(maker));
+  /** A small one has no room for the word beside a longer time. */
+  const time = $derived(howLong(i.played?.min ?? 0)), hours = $derived(time && `${time}${tight && time.length > 8 && w < 200 ? "" : " played"}`);
   const here = $derived(store.inNow(i)), inIt = $derived(`${here.length > 2 ? `${here.length} friends are` : `${here.map((x) => people[x].name).join(" and ")} ${here.length > 1 ? "are" : "is"}`} in it now`);
 </script>
 
@@ -87,7 +92,7 @@
     <div class="in" style="{words};--l:{top ? 18 : 15}px">
       <div class="nm" style="max-width:{wide}px;--tall:{one ? 190 : top ? 130 : 84}px">{#if i.mark}<b><Called name={i.name} mark={i.mark} /></b>{:else}<b class="typed" use:fit={{ max: size, min: Math.min(size, top ? 34 : 21), lines: 2, lh: 0.98, text: `${i.name}${size}` }}>{i.name}</b>{/if}</div>
       {#if says}<p class="line">{says}</p>{/if}
-      <p class="who"><Avatar who={i.by} size={22} /><span title={people[i.by].name}>{#if tight}{#if store.needsUpdate(i)}<i>update</i>{:else}<b>{store.nick(i.by)}</b>{/if}{:else}<b>{store.nick(i.by)}</b>, {#if store.needsUpdate(i)}<i>update waiting</i>{:else}{ago}{/if}{/if}</span></p>
+      <p class="who"><Avatar who={maker} size={22} /><span title={people[maker].name}>{#if tight}{#if store.needsUpdate(i)}<i>update</i>{:else}By <b>{by}</b>{/if}{:else}By <b>{by}</b>, {#if store.needsUpdate(i)}<i>update waiting</i>{:else}{ago}{/if}{/if}</span>{#if hours}<span class="hours">{hours}</span>{/if}</p>
       {#if top || form === "beside"}<div class={top ? "act" : "act quick"}><Action item={i} size="lg" />{#if top && plans}<NightButton item={i} corner big wide={w > 430} />{/if}</div>{/if}
     </div>
   </div>
@@ -107,6 +112,8 @@
   .nm:has(.typed) { max-width: none !important; } .nm :global(img) { max-width: 100%; }
   .line { display: -webkit-box; max-width: 46ch; margin-top: 10px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; font-size: var(--l); line-height: 1.42; color: var(--text-1); text-wrap: balance; } li:not(.top) .line { -webkit-line-clamp: 2; line-clamp: 2; }
   .who { display: flex; align-items: center; gap: 8px; max-width: 100%; margin-top: 10px; font-size: 14px; line-height: 1.4; color: var(--text-1); white-space: nowrap; } .who span { overflow: hidden; text-overflow: ellipsis; } .who b { font-weight: 600; color: var(--text); } .who i { font-style: normal; color: var(--cream); }
+  /* On a line of its own from the edge, because it's the game's and not the maker's. */
+  .who:has(.hours) { flex-wrap: wrap; align-content: center; row-gap: 2px; } .who:has(.hours) span:not(.hours) { flex: 1; min-width: 0; } .hours { flex: 0 0 100%; line-height: 18px; }
   .act { margin-top: 22px; pointer-events: auto; } .beside .in { grid-template-columns: minmax(0, 1fr); } .act.quick { position: absolute; top: 100%; }
   .beside:not(.top) .in { top: auto !important; bottom: 50% !important; translate: 0 50%; }
   .tags { position: absolute; z-index: 1; top: 12px; left: 12px; display: flex; gap: 6px; } .tag { background: rgba(5, 8, 14, 0.75); transition: opacity 0.14s; }

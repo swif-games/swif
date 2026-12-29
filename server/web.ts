@@ -22,6 +22,7 @@ import * as hub from "./hub.ts";
 import * as post from "./post.ts";
 import { calendar } from "./plans.ts";
 import * as w from "./world.ts";
+import { playing } from "./played.ts";
 import { during } from "./stuck.ts";
 import { here, inApp, installer, linkView, state } from "./view.ts";
 
@@ -461,6 +462,7 @@ async function friend(q: IncomingMessage, res: Res, url: URL, addr: string) {
     if (p.trial && path !== "/__swif/broke") return json(res, { ok: true });
     if (i && path === "/__swif/save" && Array.isArray(x.ch)) w.keep(i.id, p.user, x.ch as [string, string | null][], String(x.from ?? ""));
     else if (i && path === "/__swif/broke") w.broke(i.id, p.user, p.v, String(x.text ?? ""), x.gone === true);
+    else if (i && path === "/__swif/played") { if (i.kind === "Game") playing(i.id, p.user, x.on === true); }
     else if (i && path === "/__swif/turn") w.turn(i.id, String(x.name ?? ""));
     return json(res, { ok: true });
   }
@@ -493,7 +495,7 @@ function sealed(p: Pass, addr: string): Record<string, string> {
 /** Puts swif's own part first in a page, and sends it. */
 function dress(q: IncomingMessage, res: Res, html: string, head: Record<string, string | string[]>, p: Pass, i?: Item, status = 200) {
   const g = i && w.app(i.id).g, folk = i ? [i.by, ...r.shared(i, g!)] : [p.user];
-  const first = `<script>window.__swif=${inline({ site: site.origin, id: token(12), me: w.user(p.user)!.name, maker: !i || i.by === p.user, people: folk.map((x) => w.user(x)!.name), saves: i ? w.saves(i.id, w.ownerOf(i, p.user)) : {} })}</script><script>${boot}</script>`;
+  const first = `<script>window.__swif=${inline({ site: site.origin, id: token(12), me: w.user(p.user)!.name, maker: !i || i.by === p.user, counts: i?.kind === "Game" && !p.trial, people: folk.map((x) => w.user(x)!.name), saves: i ? w.saves(i.id, w.ownerOf(i, p.user)) : {} })}</script><script>${boot}</script>`;
   const cut = /<head[^<>]*>/i.exec(html) ?? /<html[^<>]*>/i.exec(html) ?? /<!doctype[^<>]*>/i.exec(html), k = cut ? cut.index + cut[0].length : 0;
   const out = Buffer.from(html.slice(0, k) + first + html.slice(k));
   res.writeHead(status, { ...head, "cache-control": "no-store, no-transform", "content-length": String(out.length) }); res.end(q.method === "HEAD" ? undefined : out);

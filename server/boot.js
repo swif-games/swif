@@ -76,6 +76,16 @@
   listen();
   // A page you've left lets go of its line. Coming back to it starts it again, with what changed since.
   addEventListener("pagehide", () => { clearTimeout(later); live.close(); }); addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+  // How long a game is played: half a minute at a time, while it's in front of somebody who did something in the last ten minutes.
+  if (S.counts) {
+    let on = false, did = Date.now();
+    const pad = () => { try { return [...navigator.getGamepads()].some((p) => p && p.buttons.some((b) => b.pressed)); } catch { return false; } };
+    const look = (gone) => { if (pad()) did = Date.now(); const now = gone !== true && !document.hidden && Date.now() - did < 6e5; if (now || on) post("played", { on: now }, !now); on = now; };
+    const here = () => { did = Date.now(); if (!on && !document.hidden) look(); };
+    for (const e of ["pointerdown", "pointermove", "touchmove", "keydown", "wheel"]) addEventListener(e, here, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", () => { did = Date.now(); look(); }); addEventListener("pagehide", () => look(true));
+    setInterval(look, 3e4); look();
+  }
   // How many pictures a second it draws, and the longest wait between two in the last five seconds. Only counted when whoever is playing asked swif to show it.
   if (parent !== window) {
     const next = requestAnimationFrame.bind(window), began = performance.now(); let on = false, last = began, since = began, n = 0, most = 0, waits = [];

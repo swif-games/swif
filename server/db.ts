@@ -37,6 +37,8 @@ create table if not exists spent (month text not null, user text not null, job t
 create index if not exists spent_by on spent (month, user);
 create table if not exists hubs (user text primary key references users(id) on delete cascade, login text not null, keys text not null);
 create table if not exists known (app text not null, user text not null, was text not null, primary key (app, user)) without rowid;
+create table if not exists played (app text primary key, ms integer not null) without rowid;
+create table if not exists players (app text not null, user text not null, primary key (app, user)) without rowid;
 create table if not exists passes (hash text primary key, doc text not null, until integer not null);
 `);
 

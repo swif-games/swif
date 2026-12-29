@@ -1,5 +1,6 @@
 <script lang="ts">
   import { people } from "../lib/data";
+  import { howLong, since } from "../lib/played";
   import { names, store } from "../lib/store.svelte";
   import Action from "../parts/Action.svelte";
   import AppIcon from "../parts/AppIcon.svelte";
@@ -123,7 +124,7 @@
     </div>
   </div>
   <div class="col side">
-    {#if split}{@render groups()}{/if}{@render who()}{#if !split}{@render groups()}{/if}{@render uses()}{#if !here}{@render running()}{/if}
+    {@render hours()}{#if split}{@render groups()}{/if}{@render who()}{#if !split}{@render groups()}{/if}{@render uses()}{#if !here}{@render running()}{/if}
   </div>
   <div class="col rest">
     <section>
@@ -142,6 +143,13 @@
   </div>
 </div>
 
+{#snippet hours()}{#if i.played}
+    <section class="hours">
+      <h2 class="section-h">Hours played</h2>
+      {#if howLong(i.played.min)}<b>{howLong(i.played.min)}</b><p>Played by {i.played.by === 1 ? "1 person" : `${i.played.by} people`}</p>{#if i.played.since}<p>{since(i.played.since)}</p>{/if}
+      {:else}<p>Nothing counted yet</p>{/if}
+    </section>{/if}
+{/snippet}
 {#snippet who()}
     <section class="has">
       <h2 class="section-h">Who can open it</h2>
@@ -194,6 +202,7 @@
   .apart { display: grid; gap: 14px; justify-items: start; margin-top: 16px; } .apart p { font-size: 14.5px; line-height: 1.5; text-wrap: pretty; }
   .col > div:not(:has(*)) { display: none; }
   .more { margin-top: 10px; }
+  .hours p { font: 14px/1.5 var(--body); color: var(--text-2); } .hours h2 { margin-bottom: 16px; } .hours b { display: block; margin-bottom: 8px; font: 400 60px/1 var(--head); letter-spacing: 0.002em; color: var(--cream); }
   .ver { align-items: center; }
   .made button { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
   .made button:hover { color: var(--cream); }
@@ -241,7 +250,7 @@
     header { height: 290px; }
     .grid { display: flex; flex-direction: column; gap: 34px; padding-top: 26px; }
     .top, .side { display: contents; }
-    .words { order: 1; margin: 0 !important; } .uses { order: 2; } .has { order: 3; } .site { order: 4; } .rest { order: 5; }
+    .words, .hours { order: 1; margin: 0 !important; } .uses { order: 2; } .has { order: 3; } .site { order: 4; } .rest { order: 5; }
   }
   @media (max-width: 960px) { .actions .mono { margin-left: 0; } }
   @media (max-width: 640px) { .marked { --tall: 92px; } .with { gap: 16px; } .with > :global(.appicon) { --s: 84px !important; } .line { font-size: 15px; } header { height: 232px; } .back { top: 12px; } }

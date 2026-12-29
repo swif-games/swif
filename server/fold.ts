@@ -80,6 +80,7 @@ function move(a: Who, b: Who): string[] {
   // Server parts go on hearing the old name for them, unless the account has one there already.
   for (const k of all<Known>("select * from known where user = ?", a)) if (!one("select 1 from known where app = ? and user = ?", k.app, b)) run("insert into known values (?, ?, ?)", k.app, b, k.was);
   run("delete from known where user = ?", a);
+  run("insert or ignore into players select app, ? from players where user = ?", b, a); run("delete from players where user = ?", a);
 
   // Everything shared, stopped things too, since they can still be read about.
   for (const x of all<{ id: string; grp: string; doc: string }>("select id, grp, doc from apps where instr(doc, ?) > 0", a)) {

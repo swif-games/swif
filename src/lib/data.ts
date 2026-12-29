@@ -1,4 +1,5 @@
 // What a group's library is made of. The server and the pages both use these shapes.
+import type { Played } from "./played.ts";
 import type { Git } from "./hub.ts";
 export { people } from "./people.svelte";
 /** Somebody's id in `people`. */
@@ -52,6 +53,7 @@ export type Item = Build & {
   /** After going back a version: the saves from then are still here, or in use. */ old?: { v: string; used?: boolean };
   /** What whoever runs the group said, until its maker has seen it. */ word?: { ok: boolean; text: string };
   /** The private values that have been filled in. Never what they are. */ filled?: string[];
+  /** How long a game has been played in this group, by everybody together. */ played?: Played;
   fresh?: boolean; made: number;
 };
 export type Role = "none" | "ask" | "share" | "run";

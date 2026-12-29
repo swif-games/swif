@@ -12,6 +12,8 @@
   import Tile from "../parts/Tile.svelte";
   import { hold } from "../lib/suits.svelte";
   import { askDays, clock, firstOf, onDay } from "../lib/plans";
+  import { howLong, since } from "../lib/played";
+  import { picture } from "../parts/Cover.svelte";
   let wide = $state(innerWidth);
   let wish = $state("");
   function ask(e: SubmitEvent) {
@@ -128,6 +130,10 @@
   $effect(() => { void [lib.q, lib.kind, lib.by, lib.now]; if (!narrowed) return; const t = setTimeout(() => { if (shelf && Math.abs(shelf.getBoundingClientRect().top - shelf.closest(".content")!.getBoundingClientRect().top) > 20) shelf.scrollIntoView({ behavior: "smooth" }); }, 250); return () => clearTimeout(t); });
   /** A filter only shows when it would change something, or it's on. */
   const someIn = $derived(lib.now || store.items.some((i) => store.inNow(i).length));
+  /** Games by how long the group has played them, once somebody has. */
+  const most = $derived(store.items.filter((i) => i.played?.min).sort((a, b) => b.played!.min - a.played!.min || a.name.localeCompare(b.name)));
+  let allMost = $state(false);
+  const counted = $derived(most.find((i) => i.played!.since)?.played!.since);
   const tag = (i: Thing) => i.asking ? "Waiting for approval" : i.only && !i.only.length ? "Only you" : i.turn === store.me ? "Your turn" : i.only ? `${i.only.length + 1} people` : store.news.some((e) => e.id === i.id && e.what === "updated") ? "Updated" : store.crew.pins.includes(i.id) ? "Pinned" : i.fresh && i.by !== store.me && !store.seen.includes(i.id) ? "New" : "";
 </script>
 
@@ -172,6 +178,12 @@
     <h2 class="section-h">Since you were last here</h2>
     <ul>{#each allNews ? news : news.slice(0, news.length > 3 ? 2 : 3) as e (e.n)}<li><button class="news" onclick={() => store.go("item", e.id)}><Avatar who={e.who} size={26} /><span><b>{people[e.who].name}</b> {e.what === "used" && store.find(e.id)?.kind === "Game" ? "played" : e.what} <AppIcon id={e.id} /><b>{store.find(e.id)?.name}</b></span></button></li>{/each}</ul>
     {#if news.length > 3}<button class="link" aria-expanded={allNews} onclick={() => (allNews = !allNews)}>{allNews ? "Show fewer" : `${news.length - 2} more`}</button>{/if}
+  </section>{/if}
+
+  {#if most.length}<section class="most">
+    <div><h2>Most played</h2>{#if counted}<span>{since(counted)}</span>{/if}</div>
+    <ul>{#each allMost ? most : most.slice(0, 5) as i (i.id)}<li><button onclick={() => store.go("item", i.id)}><img src={i.land ?? i.pic ?? picture(i.drawn ?? i.name)} alt="" /><b>{i.name}</b><span>{howLong(i.played!.min)}</span></button></li>{/each}</ul>
+    {#if most.length > 5}<button class="link" aria-expanded={allMost} onclick={() => (allMost = !allMost)}>{allMost ? "Show fewer" : `Show all ${most.length}`}</button>{/if}
   </section>{/if}
 
   {#if alone}<section class="bring"><h2>Just you so far</h2><p class="soft">Send a link and they can open it, with nothing to install.</p><button class="btn" onclick={() => (store.sheet = { kind: "invite" })}>Invite friends</button></section>{/if}
@@ -240,6 +252,9 @@
   @media (max-width: 640px) { .need:not(.all):has(.wraps) h2 { display: none; } .need .wraps { height: auto; min-height: 44px; padding: 8px 0; text-align: left; } .need .wraps span:not(:global(.appicon)) { white-space: normal; text-wrap: balance; } }
   .need .rest { flex: none; margin-left: auto; color: var(--text); }
   .all { flex-wrap: wrap; padding-block: 4px; } .all button { height: 32px; }
+  .most { margin-top: 10px; } .most > div { display: flex; align-items: baseline; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); } .most h2 { flex: 1; font-size: 27px; } .most > div span { font: 14px/1.4 var(--body); color: var(--text-2); }
+  .most li { border-bottom: 1px solid var(--line); } .most li button { display: flex; align-items: center; gap: 16px; width: 100%; padding: 10px 0; text-align: left; font: 16px/1.25 var(--body); color: var(--text); } .most b { flex: 1; min-width: 0; font-weight: 600; } .most li button:hover b { color: var(--cream); } .most li span { flex: none; } .most .link { margin-top: 10px; }
+  .most img { flex: none; width: 72px; height: 54px; object-fit: cover; object-position: 50% 40%; border-radius: 12px; box-shadow: 0 0 0 1px var(--line-strong); }
   .news { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; border-bottom: 1px solid var(--line); font-family: var(--body); color: var(--text-2); }
   .news :global(.appicon) { margin: -3px 7px 0 3px; }
   .news b { font-weight: 600; color: var(--text); } .news:hover b { color: var(--cream); }
