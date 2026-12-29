@@ -4,6 +4,7 @@ import { keepTime, moveIn } from "./back.ts";
 import { keepUp } from "./hub.ts";
 import { keepNights } from "./plans.ts";
 import { start } from "./web.ts";
+import { keepWatch } from "./stuck.ts";
 import { sweepDaily, sweepOften } from "./usage.ts";
 import { host, hostLink, settle } from "./world.ts";
 /** One thing going wrong is never a reason for everybody to be thrown out. It's written down, and swif carries on. */
@@ -18,4 +19,4 @@ if (!host() && /\.localhost$/.test(site.hostname)) console.log(`\nOpen this to s
 // Nothing is cleared out before it has been backed up.
 if (process.env.SWIF_BACKUP) daily(process.env.SWIF_BACKUP, sweepDaily); else { setTimeout(sweepDaily, 6e5).unref(); setInterval(sweepDaily, 864e5).unref(); }
 for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => process.exit(0));
-keepTime(); keepUp(); sweepOften(); keepNights();
+keepTime(); keepUp(); sweepOften(); keepNights(); keepWatch();

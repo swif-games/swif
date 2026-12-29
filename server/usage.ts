@@ -3,6 +3,7 @@ import { existsSync, statSync, unlinkSync } from "node:fs";
 import type { Who } from "../src/lib/data.ts";
 import * as r from "../src/lib/rules.ts";
 import { all, one, run, tx } from "./db.ts";
+import { during } from "./stuck.ts";
 import { drop } from "./back.ts";
 import { blobAt } from "./intake.ts";
 import * as w from "./world.ts";
@@ -49,7 +50,7 @@ export function sweep(now = Date.now()): string {
     });
     if (any) w.save(i);
   }
-  const x = clearSets(now, DAY); sets = x.sets; files = x.files; bytes = x.bytes;
+  const x = during("files nobody uses", () => clearSets(now, DAY)); sets = x.sets; files = x.files; bytes = x.bytes;
   return old || sets ? `Cleared ${old} old version${old === 1 ? "" : "s"} and ${files} file${files === 1 ? "" : "s"}, ${Math.round(bytes / 1e6)} MB` : "";
 }
 /** What nothing uses any more, once it's been around for a while. Apps that were stopped keep their files, and so does anything still waiting to be shared. */
@@ -80,5 +81,5 @@ export function sweepSoon(now = Date.now()): string {
   const { sets, files, bytes } = clearSets(now, HOUR);
   return sets ? `Cleared ${sets} thing${sets === 1 ? "" : "s"} nobody kept: ${files} file${files === 1 ? "" : "s"}, ${Math.round(bytes / 1e6)} MB` : "";
 }
-export const sweepOften = () => void setInterval(() => { try { const x = sweepSoon(); if (x) console.log(`${new Date().toISOString()} ${x}`); } catch (e) { console.error(new Date().toISOString(), "CLEARING OUT FAILED", e); } }, 10 * 6e4).unref();
-export function sweepDaily(now?: number) { try { const x = sweep(now); if (x) console.log(`${new Date().toISOString()} ${x}`); } catch (e) { console.error(new Date().toISOString(), "CLEARING OUT FAILED", e); } }
+export const sweepOften = () => void setInterval(() => { try { const x = during("clearing out", () => sweepSoon()); if (x) console.log(`${new Date().toISOString()} ${x}`); } catch (e) { console.error(new Date().toISOString(), "CLEARING OUT FAILED", e); } }, 10 * 6e4).unref();
+export function sweepDaily(now?: number) { try { const x = during("the daily clearing out", () => sweep(now)); if (x) console.log(`${new Date().toISOString()} ${x}`); } catch (e) { console.error(new Date().toISOString(), "CLEARING OUT FAILED", e); } }

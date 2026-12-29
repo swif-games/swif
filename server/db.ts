@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { resolve } from "node:path";
 import { data } from "./config.ts";
+import { during } from "./stuck.ts";
 
 export const db = new DatabaseSync(resolve(data, "swif.db"));
 db.exec(`
@@ -42,16 +43,17 @@ create table if not exists passes (hash text primary key, doc text not null, unt
 const cache = new Map<string, ReturnType<typeof db.prepare>>();
 const st = (sql: string) => { let s = cache.get(sql); if (!s) cache.set(sql, (s = db.prepare(sql))); return s; };
 type Val = string | number | null | bigint;
-export const all = <T = Record<string, never>>(sql: string, ...a: Val[]) => st(sql).all(...a) as T[];
-export const one = <T = Record<string, never>>(sql: string, ...a: Val[]) => st(sql).get(...a) as T | undefined;
-export const run = (sql: string, ...a: Val[]) => st(sql).run(...a);
+export const all = <T = Record<string, never>>(sql: string, ...a: Val[]) => during(sql.slice(0, 90), () => st(sql).all(...a)) as T[];
+export const one = <T = Record<string, never>>(sql: string, ...a: Val[]) => during(sql.slice(0, 90), () => st(sql).get(...a)) as T | undefined;
+export const run = (sql: string, ...a: Val[]) => during(sql.slice(0, 90), () => st(sql).run(...a));
 let deep = 0;
 /** All of it happens, or none of it. */
 export function tx<T>(f: () => T): T {
   if (deep) return f();
+  // Without a turn to write in, nothing has begun.
+  during("waiting to write", () => db.exec("begin immediate"));
   deep++;
-  db.exec("begin immediate");
-  try { const r = f(); db.exec("commit"); return r; } catch (e) { db.exec("rollback"); throw e; } finally { deep--; }
+  try { const r = f(); during("writing", () => db.exec("commit")); return r; } catch (e) { db.exec("rollback"); throw e; } finally { deep--; }
 }
 export const setting = (k: string) => one<{ v: string }>("select v from settings where k = ?", k)?.v;
 export const setSetting = (k: string, v: string) => run("insert into settings values (?, ?) on conflict (k) do update set v = excluded.v", k, v);

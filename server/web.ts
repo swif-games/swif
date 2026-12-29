@@ -22,6 +22,7 @@ import * as hub from "./hub.ts";
 import * as post from "./post.ts";
 import { calendar } from "./plans.ts";
 import * as w from "./world.ts";
+import { during } from "./stuck.ts";
 import { here, inApp, installer, linkView, state } from "./view.ts";
 
 const types: Record<string, string> = { ".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".map": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".mp4": "video/mp4", ".webm": "video/webm", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf", ".wasm": "application/wasm", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".xml": "application/xml", ".pdf": "application/pdf", ".exe": "application/octet-stream" };
@@ -544,7 +545,7 @@ export const server = createServer({ maxHeaderSize: 1024 * 1024 }, (q, res) => {
     if (host.endsWith(`.${apps}`)) return friend(q, res, url, host);
     return json(res, { error: "Not here." }, 404);
   };
-  go().catch((e) => {
+  during(host === site.host ? `answering ${/^\/api\/[a-z]+/.exec(url.pathname)?.[0] ?? "for a page"}` : "answering an app", go).catch((e) => {
     if (!(e instanceof w.Nope)) console.error(new Date().toISOString(), q.method, host, url.pathname, e);
     if (res.headersSent) return void res.destroy();
     json(res, { error: e instanceof w.Nope ? e.message : "Something went wrong on our side. Try again." }, e instanceof w.Nope ? e.status : 500, { connection: "close" });

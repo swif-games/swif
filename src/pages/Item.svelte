@@ -119,7 +119,7 @@
     </div>
     <div class="words">
 {#if i.about && i.about !== i.line}<p class="about">{i.about}</p>{/if}
-{#if i.together && i.touched}<p class="row wrap last"><span class="soft">Last used by {i.touched === store.me ? "you" : people[i.touched].name}.</span>{#if (mine || store.runs) && i.before}<button class="link" onclick={() => store.do("app.undo", { app: i.id }, "Put back how it was")}>Undo what {i.touched === store.me ? "you" : people[i.touched].name} did</button>{/if}</p>{/if}
+{#if i.together && i.touched}<p class="row wrap last"><span class="soft">Last {i.kind === "Game" ? "played" : "used"} by {i.touched === store.me ? "you" : people[i.touched].name}.</span>{#if (mine || store.runs) && i.before}<button class="link" onclick={() => store.do("app.undo", { app: i.id }, "Put back how it was")}>Undo what {i.touched === store.me ? "you" : people[i.touched].name} did</button>{/if}</p>{/if}
     </div>
   </div>
   <div class="col side">

@@ -7,6 +7,7 @@ import { sendAway } from "./away.ts";
 import { backUpData } from "./back.ts";
 import { data } from "./config.ts";
 import { db, one } from "./db.ts";
+import { during } from "./stuck.ts";
 const KEEP = 14;
 export async function backUp(to: string): Promise<string> {
   const day = new Date().toISOString().slice(0, 10), file = resolve(to, `swif-${day}.db`), tmp = `${file}.part`;
@@ -15,10 +16,10 @@ export async function backUp(to: string): Promise<string> {
   // A full disk would take swif down with it.
   const fits = (n: number) => { const d = statfsSync(to); if (d.bavail * d.bsize - n < 5e8) throw new Error("There's no room for the backup"); };
   fits(statSync(resolve(data, "swif.db")).size);
-  db.exec(`vacuum into '${tmp.replace(/\\/g, "/").replace(/'/g, "''")}'`);
+  during("copying the database", () => db.exec(`vacuum into '${tmp.replace(/\\/g, "/").replace(/'/g, "''")}'`));
   // A backup nobody has opened isn't one.
   const back = new DatabaseSync(tmp, { readOnly: true });
-  const fine = (back.prepare("pragma integrity_check").get() as { integrity_check: string }).integrity_check; back.close();
+  const fine = during("checking the copy", () => (back.prepare("pragma integrity_check").get() as { integrity_check: string }).integrity_check); back.close();
   if (fine !== "ok") throw new Error(`The backup didn't come out right: ${fine}`);
   rmSync(file, { force: true }); renameSync(tmp, file);
   // Without this, the private values in it can't be read.

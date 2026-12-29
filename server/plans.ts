@@ -4,6 +4,7 @@ import { ENOUGH, reckon, unsaid, type Answer, type Evening, type Plan } from "..
 import * as r from "../src/lib/rules.ts";
 import { all, one, run, token, tx } from "./db.ts";
 import { zone } from "./read.ts";
+import { during } from "./stuck.ts";
 import { app, canSee, does, inGroup, nope, told } from "./world.ts";
 
 const MINUTE = 6e4, HOUR = 36e5, DAY = 864e5;
@@ -193,4 +194,4 @@ export function tick(now = Date.now()) {
     if (shown.has(id) ? shown.get(id) !== looks : JSON.stringify(d.landed) !== was) told(grp); shown.set(id, looks);
   }); } catch (e) { console.error(new Date().toISOString(), "game night", row.id, e); }
 }
-export const keepNights = () => void setInterval(() => { try { tick(); } catch (e) { console.error(new Date().toISOString(), "game nights", e); } }, Number(process.env.SWIF_NIGHTS_MS ?? 2e4)).unref();
+export const keepNights = () => void setInterval(() => { try { during("game nights", tick); } catch (e) { console.error(new Date().toISOString(), "game nights", e); } }, Number(process.env.SWIF_NIGHTS_MS ?? 2e4)).unref();

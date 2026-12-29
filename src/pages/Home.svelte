@@ -156,7 +156,7 @@
     {#if big}<div class="bar">
       <div class="tabs" role="group" aria-label="Kind"><button class={[!lib.kind && "on"]} aria-pressed={!lib.kind} onclick={() => (lib.kind = "")}>All<small>{rest.length}</small></button>{#each kinds as k (k)}{@const n = rest.filter((i) => i.kind === k).length}<button class={[lib.kind === k && "on", !n && "none"]} aria-pressed={lib.kind === k} onclick={() => (lib.kind = lib.kind === k ? "" : k)}>{label[k]}<small>{n}</small></button>{/each}</div>
       <div class={["by-what", !finer && "shut"]}>
-        {#if someIn}<button class={["chip", lib.now && "on"]} aria-pressed={lib.now} onclick={() => (lib.now = !lib.now)}>In use now</button>{/if}
+        {#if someIn}<button class={["chip", lib.now && "on"]} aria-pressed={lib.now} onclick={() => (lib.now = !lib.now)}>{store.items.every((i) => i.kind === "Game" || !store.inNow(i).length) ? "Playing now" : "In use now"}</button>{/if}
         <select class={["drop", "chip", lib.by && "on"]} aria-label="Made by" bind:value={lib.by}><option value="">By anyone</option>{#each makers as w (w)}<option value={w}>By {w === store.me ? "you" : people[w].name}</option>{/each}</select>
         {#if narrowed}<button class="link" onclick={() => store.widen()}>Clear</button>{/if}
         <select class="drop chip sort" aria-label="Sort by" bind:value={lib.sort}><option value="recent">Newest</option><option value="name">A to Z</option><option value="maker">By maker</option></select>
@@ -170,7 +170,7 @@
 
   {#if news.length}<section class="since">
     <h2 class="section-h">Since you were last here</h2>
-    <ul>{#each allNews ? news : news.slice(0, news.length > 3 ? 2 : 3) as e (e.n)}<li><button class="news" onclick={() => store.go("item", e.id)}><Avatar who={e.who} size={26} /><span><b>{people[e.who].name}</b> {e.what} <AppIcon id={e.id} /><b>{store.find(e.id)?.name}</b></span></button></li>{/each}</ul>
+    <ul>{#each allNews ? news : news.slice(0, news.length > 3 ? 2 : 3) as e (e.n)}<li><button class="news" onclick={() => store.go("item", e.id)}><Avatar who={e.who} size={26} /><span><b>{people[e.who].name}</b> {e.what === "used" && store.find(e.id)?.kind === "Game" ? "played" : e.what} <AppIcon id={e.id} /><b>{store.find(e.id)?.name}</b></span></button></li>{/each}</ul>
     {#if news.length > 3}<button class="link" aria-expanded={allNews} onclick={() => (allNews = !allNews)}>{allNews ? "Show fewer" : `${news.length - 2} more`}</button>{/if}
   </section>{/if}
 
